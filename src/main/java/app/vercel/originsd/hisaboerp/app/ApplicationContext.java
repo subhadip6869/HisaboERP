@@ -16,6 +16,16 @@ import app.vercel.originsd.hisaboerp.features.company.application.CompanyService
 import app.vercel.originsd.hisaboerp.features.company.infrastructure.SqliteCompanyRepository;
 import app.vercel.originsd.hisaboerp.features.inventory.application.InventoryMasterService;
 import app.vercel.originsd.hisaboerp.features.inventory.infrastructure.SqliteStockItemRepository;
+import app.vercel.originsd.hisaboerp.features.reports.application.ReportService;
+import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.BalanceSheetReportGenerator;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.DayBookReportGenerator;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.GstSummaryReportGenerator;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.LedgerStatementReportGenerator;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.ProfitAndLossReportGenerator;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.TrialBalanceReportGenerator;
+import app.vercel.originsd.hisaboerp.features.vouchers.application.VoucherService;
+import app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.SqliteVoucherRepository;
 
 import java.nio.file.Path;
 import java.util.Objects;
@@ -111,6 +121,42 @@ public final class ApplicationContext {
                 session.getTransactionManager(),
                 session.getAuditLogService()
         ));
+    }
+
+    public Optional<VoucherService> createVoucherService() {
+        return companyService.getActiveSession().map(session -> {
+            SqliteVoucherRepository voucherRepo = new SqliteVoucherRepository(session.getTransactionManager());
+            SqliteLedgerRepository ledgerRepo = new SqliteLedgerRepository(session.getTransactionManager());
+            SqliteStockItemRepository stockRepo = new SqliteStockItemRepository(session.getTransactionManager());
+            return new VoucherService(
+                    voucherRepo,
+                    voucherRepo,
+                    ledgerRepo,
+                    ledgerRepo,
+                    stockRepo,
+                    VoucherService.defaultStrategyRegistry(),
+                    session.getTransactionManager(),
+                    session.getAuditLogService()
+            );
+        });
+    }
+
+    public Optional<ReportService> createReportService() {
+        return companyService.getActiveSession().map(session -> {
+            var tm = session.getTransactionManager();
+            SqliteLedgerRepository ledgerRepo = new SqliteLedgerRepository(tm);
+            SqliteVoucherRepository voucherRepo = new SqliteVoucherRepository(tm);
+            ProfitAndLossReportGenerator pnl = new ProfitAndLossReportGenerator(tm);
+            return new ReportService(java.util.List.of(
+                    new TrialBalanceReportGenerator(ledgerRepo),
+                    pnl,
+                    new BalanceSheetReportGenerator(tm, pnl),
+                    new DayBookReportGenerator(voucherRepo),
+                    new LedgerStatementReportGenerator(ledgerRepo, tm),
+                    new GstSummaryReportGenerator(ReportType.GSTR_1, tm),
+                    new GstSummaryReportGenerator(ReportType.GSTR_3B, tm)
+            ));
+        });
     }
 
     public AppPaths getAppPaths() {

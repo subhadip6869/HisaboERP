@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="app.vercel.originsd.hisaboerp.features.reports.presentation.ReportsController"
+      spacing="10">
+    <padding><Insets top="14" right="14" bottom="14" left="14"/></padding>
+
+    <VBox styleClass="surface-card" spacing="10" VBox.vgrow="ALWAYS">
+        <!-- Filter & Export Toolbar -->
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Label text="Report:" style="-fx-font-weight: bold;"/>
+            <ComboBox fx:id="cmbReportType" prefWidth="200"/>
+            <Label text="Ledger:"/>
+            <ComboBox fx:id="cmbLedger" prefWidth="180"/>
+            <Label text="From:"/>
+            <DatePicker fx:id="dpFrom" prefWidth="125"/>
+            <Label text="To:"/>
+            <DatePicker fx:id="dpTo" prefWidth="125"/>
+            <Button text="Run" styleClass="brand-primary-btn" onAction="#onGenerate"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="PDF (Alt+P)" styleClass="top-icon-btn" onAction="#onExportPdf"/>
+            <Button text="Excel (Alt+E)" styleClass="top-icon-btn" onAction="#onExportExcel"/>
+        </HBox>
+
+        <!-- Report Table -->
+        <TableView fx:id="tblReport" minHeight="280" prefHeight="400" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="colParticulars" text="Particulars" prefWidth="360"/>
+                <TableColumn fx:id="colCategory" text="Group / Type" prefWidth="200"/>
+                <TableColumn fx:id="colDebit" text="Debit (₹)" prefWidth="150"/>
+                <TableColumn fx:id="colCredit" text="Credit (₹)" prefWidth="150"/>
+            </columns>
+        </TableView>
+
+        <!-- Footer Totals -->
+        <HBox alignment="CENTER_LEFT" spacing="18">
+            <Label fx:id="lblTotalDr" text="Total Debit: ₹ 0.00" styleClass="debit-text"/>
+            <Label fx:id="lblTotalCr" text="Total Credit: ₹ 0.00" styleClass="credit-text"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="lblSummary" text="Press Enter or double-click a row to drill down." styleClass="secondary-text"/>
+        </HBox>
+    </VBox>
+</VBox>

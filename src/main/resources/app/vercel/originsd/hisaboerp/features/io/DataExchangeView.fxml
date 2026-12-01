@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="app.vercel.originsd.hisaboerp.features.io.presentation.DataExchangeController"
+      spacing="10">
+    <padding><Insets top="14" right="14" bottom="14" left="14"/></padding>
+
+    <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" styleClass="workspace-tab-pane">
+        <!-- Tab 1: XML Import & Export -->
+        <Tab text="XML Import / Export &amp; Local Sync">
+            <VBox spacing="12" style="-fx-padding: 14;">
+                <VBox styleClass="surface-card" spacing="8">
+                    <Label text="1. Import XML Data into Active Company (Import Master.xml first, then DayBook.xml)" style="-fx-font-weight: bold;"/>
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Button text="Import Master.xml..." styleClass="brand-primary-btn" onAction="#onImportMasters"/>
+                        <Button text="Import DayBook.xml..." styleClass="brand-primary-btn" onAction="#onImportDayBook"/>
+                    </HBox>
+                </VBox>
+
+                <VBox styleClass="surface-card" spacing="8">
+                    <Label text="2. Export Active Company to XML" style="-fx-font-weight: bold;"/>
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Button text="Export Master.xml..." styleClass="top-icon-btn" onAction="#onExportMasters"/>
+                        <Button text="Export DayBook.xml..." styleClass="top-icon-btn" onAction="#onExportDayBook"/>
+                    </HBox>
+                </VBox>
+
+                <VBox styleClass="surface-card" spacing="8">
+                    <Label text="3. Offline Local XML Server Sync (http://localhost:9000)" style="-fx-font-weight: bold;"/>
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <TextField fx:id="txtEndpoint" text="http://localhost:9000" prefWidth="260"/>
+                        <Button text="Test / Push Masters XML" styleClass="top-icon-btn" onAction="#onSyncLocalServer"/>
+                    </HBox>
+                </VBox>
+
+                <VBox styleClass="surface-card" spacing="6" VBox.vgrow="ALWAYS">
+                    <Label text="Validation &amp; Execution Log" style="-fx-font-weight: bold;"/>
+                    <TextArea fx:id="txtLog" editable="false" wrapText="true" VBox.vgrow="ALWAYS" prefHeight="180"
+                              style="-fx-font-family: 'JetBrains Mono', 'Consolas', monospace; -fx-font-size: 12px;"/>
+                </VBox>
+            </VBox>
+        </Tab>
+
+        <!-- Tab 2: Built-In Step-by-Step Migration Guide -->
+        <Tab text="Step-by-Step Migration Guide">
+            <VBox spacing="8" style="-fx-padding: 14;">
+                <Label text="Complete Offline Backup &amp; XML Migration Guide" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+                <Separator/>
+                <TextArea fx:id="txtMigrationGuide" editable="false" wrapText="true" VBox.vgrow="ALWAYS"
+                          style="-fx-font-size: 12.5px;"/>
+            </VBox>
+        </Tab>
+    </TabPane>
+</VBox>

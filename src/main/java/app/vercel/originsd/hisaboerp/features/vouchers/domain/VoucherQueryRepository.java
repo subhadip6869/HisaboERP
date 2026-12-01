@@ -1,0 +1,21 @@
+package app.vercel.originsd.hisaboerp.features.vouchers.domain;
+
+import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * ISP-segregated read repository for Vouchers.
+ */
+public interface VoucherQueryRepository {
+
+    Optional<Voucher> findById(long id);
+
+    List<Voucher> findByDateRange(LocalDate from, LocalDate to);
+
+    List<Voucher> findRecent(int limit);
+
+    long resolveVoucherTypeId(VoucherParentType parentType);
+}
