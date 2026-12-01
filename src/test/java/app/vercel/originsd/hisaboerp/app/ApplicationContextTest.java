@@ -2,17 +2,18 @@ package app.vercel.originsd.hisaboerp.app;
 
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Path;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ApplicationContextTest {
 
     @Test
-    void bootstrapResolvesDefaultHisaboDataDirectory() {
+    void bootstrapResolvesOsStandardAppDataDirectory() {
         ApplicationContext context = ApplicationContext.bootstrap();
 
-        Path expected = Path.of(System.getProperty("user.home"), "Documents", "HisaboData");
-        assertThat(context.getDefaultDataDirectory()).isEqualTo(expected);
+        assertThat(context.getAppPaths().getAppDataRoot().toString())
+                .contains("OriginSD")
+                .endsWith("HisaboERP");
+        assertThat(context.getDefaultDataDirectory()).isNotNull();
+        assertThat(context.getEventBus()).isNotNull();
     }
 }
