@@ -23,6 +23,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 /**
@@ -30,7 +32,8 @@ import java.util.stream.Stream;
  */
 public final class CompanyService {
 
-    public static final String DB_FILE_NAME = "company.hisabo";
+    private static final Logger LOGGER = Logger.getLogger(CompanyService.class.getName());
+    public static final String DB_FILE_NAME = "company.sqlite";
 
     private final AppConfigService configService;
     private final CompanyRepository companyRepository;
@@ -70,33 +73,47 @@ public final class CompanyService {
         Path companyDir = dataRoot.resolve(code);
         Path dbFile = companyDir.resolve(DB_FILE_NAME);
 
-        FlywayMigrationRunner.migrate(dbFile);
+        try {
+            FlywayMigrationRunner.migrate(dbFile);
 
-        ConnectionManager cm = new ConnectionManager(dbFile);
-        TransactionManager tm = new TransactionManager(cm);
-        AuditLogService auditService = new AuditLogService(tm);
+            ConnectionManager cm = new ConnectionManager(dbFile);
+            TransactionManager tm = new TransactionManager(cm);
+            AuditLogService auditService = new AuditLogService(tm);
 
-        CompanyProfile profile = new CompanyProfile(
-                1L, code, name.trim(), name.trim(), "",
-                stateName == null || stateName.isBlank() ? "West Bengal" : stateName.trim(),
-                stateCode == null || stateCode.isBlank() ? "19" : stateCode.trim(),
-                "", "", "", gstin, "",
-                financialYearStart, financialYearStart,
-                "₹", "INR", 2,
-                true, true, false, false
-        );
-
-        tm.executeVoidInTransaction(conn -> {
-            companyRepository.insert(conn, profile);
-            companySeeder.seedDefaults(conn);
-            auditService.record(
-                    conn, "COMPANY", 1L, AuditAction.CREATE,
-                    null, "{\"code\":\"" + code + "\",\"name\":\"" + profile.name() + "\"}",
-                    "Created company " + profile.name()
+            CompanyProfile profile = new CompanyProfile(
+                    1L, code, name.trim(), name.trim(), "",
+                    stateName == null || stateName.isBlank() ? "West Bengal" : stateName.trim(),
+                    stateCode == null || stateCode.isBlank() ? "19" : stateCode.trim(),
+                    "", "", "", gstin, "",
+                    financialYearStart, financialYearStart,
+                    "₹", "INR", 2,
+                    true, true, false, false
             );
-        });
 
-        return activateSession(profile, companyDir, dbFile, cm, tm, auditService);
+            tm.executeVoidInTransaction(conn -> {
+                companyRepository.insert(conn, profile);
+                companySeeder.seedDefaults(conn);
+                auditService.record(
+                        conn, "COMPANY", 1L, AuditAction.CREATE,
+                        null, "{\"code\":\"" + code + "\",\"name\":\"" + profile.name() + "\"}",
+                        "Created company " + profile.name()
+                );
+            });
+
+            return activateSession(profile, companyDir, dbFile, cm, tm, auditService);
+        } catch (RuntimeException ex) {
+            cleanupFailedCompanyDir(companyDir, dbFile);
+            throw ex;
+        }
+    }
+
+    private void cleanupFailedCompanyDir(Path companyDir, Path dbFile) {
+        try {
+            Files.deleteIfExists(dbFile);
+            Files.deleteIfExists(companyDir);
+        } catch (IOException ignored) {
+            // Best-effort cleanup of failed company initialization
+        }
     }
 
     /**
@@ -147,6 +164,28 @@ public final class CompanyService {
         }
     }
 
+    /**
+     * Permanently deletes a local company folder. Shuts it first if it is currently active.
+     */
+    public void deleteCompany(Path companyDirectory) {
+        Objects.requireNonNull(companyDirectory, "companyDirectory");
+        Path normalized = companyDirectory.toAbsolutePath().normalize();
+        if (activeSession != null && activeSession.getCompanyDirectory().toAbsolutePath().normalize().equals(normalized)) {
+            shutActiveCompany();
+        }
+        try (Stream<Path> walk = Files.walk(normalized)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    throw new IllegalStateException("Failed to delete " + path, e);
+                }
+            });
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to delete company directory: " + normalized, e);
+        }
+    }
+
     public Optional<ActiveCompanySession> getActiveSession() {
         return Optional.ofNullable(activeSession);
     }
@@ -183,7 +222,8 @@ public final class CompanyService {
                     dir,
                     dbFile
             ));
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            LOGGER.log(Level.WARNING, "Failed to read company profile from " + dbFile, ex);
             return Optional.empty();
         }
     }

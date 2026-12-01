@@ -31,10 +31,9 @@ public final class FlywayMigrationRunner {
                 Files.createDirectories(parent);
             }
             String jdbcUrl = "jdbc:sqlite:" + normalized;
-            Flyway flyway = Flyway.configure()
+            Flyway flyway = Flyway.configure(FlywayMigrationRunner.class.getClassLoader())
                     .dataSource(jdbcUrl, null, null)
                     .locations(MIGRATION_LOCATION)
-                    .baselineOnMigrate(true)
                     .load();
 
             MigrateResult result = flyway.migrate();

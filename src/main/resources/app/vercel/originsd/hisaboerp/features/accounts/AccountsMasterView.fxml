@@ -12,6 +12,7 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21"
@@ -25,6 +26,9 @@
             <ColumnConstraints percentWidth="60"/>
             <ColumnConstraints percentWidth="40"/>
         </columnConstraints>
+        <rowConstraints>
+            <RowConstraints vgrow="ALWAYS"/>
+        </rowConstraints>
 
         <!-- Left: Ledgers List -->
         <VBox GridPane.columnIndex="0" styleClass="surface-card" spacing="8">
@@ -34,7 +38,7 @@
                 <TextField fx:id="txtSearchLedger" promptText="Search ledgers..." prefWidth="200"/>
                 <Button text="Refresh" styleClass="top-icon-btn" onAction="#onRefresh"/>
             </HBox>
-            <TableView fx:id="tblLedgers" VBox.vgrow="ALWAYS">
+            <TableView fx:id="tblLedgers" minHeight="260" prefHeight="340" VBox.vgrow="ALWAYS">
                 <columns>
                     <TableColumn fx:id="colLedgerName" text="Ledger Name" prefWidth="200"/>
                     <TableColumn fx:id="colGroup" text="Under Group" prefWidth="150"/>

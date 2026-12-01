@@ -3,9 +3,7 @@
 -- Organization: OriginSD (https://originsd.vercel.app)
 -- =============================================================================
 
-PRAGMA foreign_keys = ON;
-
--- 1. Company Profile (Single active company metadata per .hisabo file)
+-- 1. Company Profile (Single active company metadata per company.sqlite file)
 CREATE TABLE IF NOT EXISTS company_profile (
     id                      INTEGER PRIMARY KEY CHECK (id = 1),
     company_code            TEXT    NOT NULL,

@@ -115,20 +115,45 @@ public class MainShellController {
         registerGlobalShortcuts();
         registerNavigationHotkeys();
         context.getEventBus().subscribe(ActiveCompanyChangedEvent.class, this::onActiveCompanyChanged);
+        autoOpenLastCompany();
+    }
+
+    private void autoOpenLastCompany() {
+        String lastCode = context.getConfigService().getLastCompanyCode();
+        java.util.List<app.vercel.originsd.hisaboerp.features.company.domain.CompanySummary> companies =
+                context.getCompanyService().discoverCompanies();
+        if (companies.isEmpty()) {
+            return;
+        }
+        app.vercel.originsd.hisaboerp.features.company.domain.CompanySummary target = companies.stream()
+                .filter(c -> c.companyCode().equals(lastCode))
+                .findFirst()
+                .orElse(companies.getFirst());
+        try {
+            context.getCompanyService().openCompany(target.companyDirectory());
+        } catch (Exception ignored) {
+            // Leave user on Overview if database cannot be opened
+        }
     }
 
     private void onActiveCompanyChanged(ActiveCompanyChangedEvent event) {
         Platform.runLater(() -> {
             CompanyProfile company = event.activeCompany();
+            workspaceTabPane.getTabs().removeIf(tab ->
+                    tab != tabOverview && !"Company & Backup".equals(tab.getText()));
             if (company == null) {
                 FinancialYear fy = FinancialYear.forDate(LocalDate.now());
                 btnCompanyFyPill.setText("No Company Selected  •  " + fy.getLabel());
                 lblSelectedCompanyName.setText("No Company Open (Press F1 or Alt+F3)");
+                lblBreadcrumb.setText("HisaboERP  /  Overview");
             } else {
                 FinancialYear fy = FinancialYear.forDate(company.financialYearStart());
                 btnCompanyFyPill.setText(company.name() + " (" + company.companyCode() + ")  •  " + fy.getLabel());
                 lblSelectedCompanyName.setText(company.name() + " [" + company.companyCode() + "]");
                 lblCurrentPeriod.setText(fy.formatPeriod());
+                workspaceTabPane.getSelectionModel().select(tabOverview);
+                setActiveNavButton(navOverview);
+                lblBreadcrumb.setText("HisaboERP  /  Overview  •  " + company.name());
             }
         });
     }

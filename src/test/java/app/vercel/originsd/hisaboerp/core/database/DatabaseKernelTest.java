@@ -25,7 +25,7 @@ class DatabaseKernelTest {
 
     @Test
     void migratesV1SchemaAndEnablesWalAndForeignKeys() {
-        Path dbFile = tempDir.resolve("10000").resolve("company.hisabo");
+        Path dbFile = tempDir.resolve("10000").resolve("company.sqlite");
 
         MigrateResult result = FlywayMigrationRunner.migrate(dbFile);
         assertThat(result.migrationsExecuted).isGreaterThanOrEqualTo(1);
@@ -63,7 +63,7 @@ class DatabaseKernelTest {
 
     @Test
     void rollsBackTransactionAtomicallyOnFailureAndCommitsOnSuccess() {
-        Path dbFile = tempDir.resolve("10001").resolve("company.hisabo");
+        Path dbFile = tempDir.resolve("10001").resolve("company.sqlite");
         FlywayMigrationRunner.migrate(dbFile);
 
         try (ConnectionManager cm = new ConnectionManager(dbFile)) {

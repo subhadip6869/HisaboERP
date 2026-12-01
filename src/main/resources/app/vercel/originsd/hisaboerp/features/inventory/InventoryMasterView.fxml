@@ -12,6 +12,7 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21"
@@ -25,6 +26,9 @@
             <ColumnConstraints percentWidth="60"/>
             <ColumnConstraints percentWidth="40"/>
         </columnConstraints>
+        <rowConstraints>
+            <RowConstraints vgrow="ALWAYS"/>
+        </rowConstraints>
 
         <!-- Left: Stock Items Table -->
         <VBox GridPane.columnIndex="0" styleClass="surface-card" spacing="8">
@@ -33,7 +37,7 @@
                 <Region HBox.hgrow="ALWAYS"/>
                 <Button text="Refresh" styleClass="top-icon-btn" onAction="#onRefresh"/>
             </HBox>
-            <TableView fx:id="tblItems" VBox.vgrow="ALWAYS">
+            <TableView fx:id="tblItems" minHeight="260" prefHeight="340" VBox.vgrow="ALWAYS">
                 <columns>
                     <TableColumn fx:id="colItemName" text="Item Name" prefWidth="190"/>
                     <TableColumn fx:id="colHsn" text="HSN/SAC" prefWidth="90"/>

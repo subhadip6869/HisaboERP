@@ -299,6 +299,9 @@
 
 .table-row-cell:selected .text {
     -fx-fill: #F8FAFC;
+}
+
+.active-company-row .text {
     -fx-font-weight: bold;
 }
 

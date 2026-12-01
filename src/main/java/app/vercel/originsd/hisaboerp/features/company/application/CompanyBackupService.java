@@ -29,7 +29,7 @@ import java.util.zip.ZipOutputStream;
 public final class CompanyBackupService {
 
     private static final String MANIFEST_ENTRY = "manifest.properties";
-    private static final String DB_FILE_NAME = "company.hisabo";
+    private static final String DB_FILE_NAME = "company.sqlite";
 
     private final SqliteCompanyRepository companyRepository;
 

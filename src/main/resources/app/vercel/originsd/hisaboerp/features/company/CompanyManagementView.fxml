@@ -12,6 +12,7 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21"
@@ -25,6 +26,9 @@
             <ColumnConstraints percentWidth="55"/>
             <ColumnConstraints percentWidth="45"/>
         </columnConstraints>
+        <rowConstraints>
+            <RowConstraints vgrow="ALWAYS"/>
+        </rowConstraints>
 
         <!-- Left: Discovered Local Companies + Backup/Restore -->
         <VBox GridPane.columnIndex="0" styleClass="surface-card" spacing="10">
@@ -34,14 +38,16 @@
                 <Button text="Refresh" styleClass="top-icon-btn" onAction="#onRefreshCompanies"/>
                 <Button text="Open Selected" styleClass="brand-primary-btn" onAction="#onOpenSelectedCompany"/>
                 <Button text="Shut Active (Alt+F1)" styleClass="top-icon-btn" onAction="#onShutActiveCompany"/>
+                <Button text="Delete Selected" styleClass="top-icon-btn" onAction="#onDeleteSelectedCompany"/>
             </HBox>
 
-            <TableView fx:id="tblCompanies" VBox.vgrow="ALWAYS">
+            <TableView fx:id="tblCompanies" minHeight="260" prefHeight="340" VBox.vgrow="ALWAYS">
                 <columns>
-                    <TableColumn fx:id="colCode" text="Code" prefWidth="70"/>
-                    <TableColumn fx:id="colName" text="Company Name" prefWidth="200"/>
-                    <TableColumn fx:id="colState" text="State" prefWidth="110"/>
-                    <TableColumn fx:id="colGstin" text="GSTIN" prefWidth="130"/>
+                    <TableColumn fx:id="colCode" text="Code" prefWidth="65"/>
+                    <TableColumn fx:id="colName" text="Company Name" prefWidth="185"/>
+                    <TableColumn fx:id="colFyFrom" text="FY From" prefWidth="95"/>
+                    <TableColumn fx:id="colState" text="State" prefWidth="105"/>
+                    <TableColumn fx:id="colGstin" text="GSTIN" prefWidth="125"/>
                 </columns>
             </TableView>
 

@@ -50,7 +50,7 @@ class CompanyLifecycleAndBackupTest {
                 LocalDate.of(2026, 4, 1)
         );
         assertThat(session.getProfile().companyCode()).isEqualTo("10000");
-        assertThat(Files.exists(tempDir.resolve("data").resolve("10000").resolve("company.hisabo"))).isTrue();
+        assertThat(Files.exists(tempDir.resolve("data").resolve("10000").resolve("company.sqlite"))).isTrue();
 
         SqliteLedgerRepository ledgerRepo = new SqliteLedgerRepository(session.getTransactionManager());
         AccountMasterService accountService = new AccountMasterService(
