@@ -52,8 +52,7 @@
             </HBox>
 
             <!-- Contextual Inventory & GST Auto-Split Bar (Sales / Purchase / Notes / Stock Journal) -->
-            <HBox fx:id="inventoryGstBar" alignment="CENTER_LEFT" spacing="8" visible="false" managed="false"
-                  style="-fx-background-color: #EEF2F6; -fx-padding: 6 8; -fx-background-radius: 4;">
+            <HBox fx:id="inventoryGstBar" styleClass="inline-helper-bar" alignment="CENTER_LEFT" spacing="8" visible="false" managed="false">
                 <Label text="Item:" style="-fx-font-weight: bold;"/>
                 <ComboBox fx:id="cmbStockItem" HBox.hgrow="ALWAYS" maxWidth="Infinity" promptText="Select Stock Item..."/>
                 <TextField fx:id="txtItemQty" promptText="Qty" prefWidth="65"/>

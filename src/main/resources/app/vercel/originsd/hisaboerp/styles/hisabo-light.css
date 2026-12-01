@@ -239,6 +239,12 @@
     -fx-border-radius: 4px;
 }
 
+.inline-helper-bar {
+    -fx-background-color: #EEF2F6;
+    -fx-padding: 6px 8px;
+    -fx-background-radius: 4px;
+}
+
 /* Focused Form Controls (High-visibility soft amber fill) */
 .text-field,
 .combo-box-base,

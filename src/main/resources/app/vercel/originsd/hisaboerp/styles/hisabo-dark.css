@@ -241,7 +241,7 @@
     -fx-border-radius: 4px;
 }
 
-/* Focused Form Controls */
+/* Focused Form Controls & Dropdowns */
 .text-field,
 .combo-box-base,
 .date-picker > .text-field {
@@ -252,6 +252,54 @@
     -fx-border-radius: 4px;
     -fx-background-radius: 4px;
     -fx-padding: 4px 8px;
+}
+
+.combo-box .list-cell,
+.combo-box-base .list-cell {
+    -fx-text-fill: #F1F5F9;
+    -fx-background-color: transparent;
+}
+
+.combo-box-base .arrow-button {
+    -fx-background-color: transparent;
+}
+
+.combo-box-base .arrow {
+    -fx-background-color: #CBD5E1;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: #111827;
+    -fx-border-color: #334155;
+    -fx-border-width: 1px;
+}
+
+.combo-box-popup .list-view .list-cell {
+    -fx-background-color: #111827;
+    -fx-text-fill: #F1F5F9;
+    -fx-padding: 5px 8px;
+}
+
+.combo-box-popup .list-view .list-cell:hover,
+.combo-box-popup .list-view .list-cell:selected {
+    -fx-background-color: #0D9488;
+    -fx-text-fill: #FFFFFF;
+}
+
+.text-area {
+    -fx-text-fill: #F1F5F9;
+    -fx-control-inner-background: #0B0F14;
+    -fx-background-color: #0B0F14;
+    -fx-border-color: #1E293B;
+    -fx-border-radius: 4px;
+}
+
+.inline-helper-bar {
+    -fx-background-color: #1E293B;
+    -fx-padding: 6px 8px;
+    -fx-background-radius: 4px;
+    -fx-border-color: #334155;
+    -fx-border-radius: 4px;
 }
 
 .text-field:focused,
@@ -271,8 +319,12 @@
     -fx-border-radius: 4px;
 }
 
-.table-view .column-header-background {
+.table-view .column-header-background,
+.table-view .column-header,
+.table-view .filler,
+.table-view .show-hide-columns-button {
     -fx-background-color: #1E293B;
+    -fx-border-color: transparent #334155 #334155 transparent;
 }
 
 .table-view .column-header .label {
@@ -282,10 +334,19 @@
     -fx-padding: 5px 8px;
 }
 
+.table-cell {
+    -fx-text-fill: #F1F5F9;
+    -fx-alignment: CENTER_LEFT;
+}
+
 .table-row-cell {
     -fx-cell-size: 27px;
     -fx-background-color: #111827;
     -fx-border-color: transparent transparent #1E293B transparent;
+}
+
+.table-row-cell .text {
+    -fx-fill: #F1F5F9;
 }
 
 .table-row-cell:odd {

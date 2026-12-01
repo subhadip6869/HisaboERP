@@ -63,7 +63,7 @@
                 </columnConstraints>
 
                 <Label text="Item Name *" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                <TextField fx:id="txtItemName" promptText="e.g. Dell Latitude 5440" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+                <TextField fx:id="txtItemName" promptText="e.g. ThinkBook 15 G3 ACL" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
 
                 <Label text="Unit of Measure *" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
                 <ComboBox fx:id="cmbUnit" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
