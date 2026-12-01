@@ -242,6 +242,61 @@ public final class CompanyService {
         return updated;
     }
 
+    public CompanyProfile updateCompanyFeatures(
+            boolean enableInventory,
+            boolean enableGst,
+            boolean enableTds,
+            boolean enableCostCentres
+    ) {
+        if (activeSession == null) {
+            throw new IllegalStateException("No active company is open.");
+        }
+        CompanyProfile current = activeSession.getProfile();
+        CompanyProfile updated = new CompanyProfile(
+                current.id(),
+                current.companyCode(),
+                current.name(),
+                current.mailingName(),
+                current.address(),
+                current.stateName(),
+                current.stateCode(),
+                current.pincode(),
+                current.phone(),
+                current.email(),
+                current.gstin(),
+                current.pan(),
+                current.financialYearStart(),
+                current.booksBeginningFrom(),
+                current.baseCurrencySymbol(),
+                current.baseCurrencyName(),
+                current.decimalPlaces(),
+                enableInventory,
+                enableGst,
+                enableTds,
+                enableCostCentres
+        );
+        activeSession.getTransactionManager().executeVoidInTransaction(conn -> {
+            companyRepository.update(conn, updated);
+            activeSession.getAuditLogService().record(
+                    conn, "COMPANY_FEATURES", 1L, AuditAction.UPDATE,
+                    null,
+                    "{\"inventory\":" + enableInventory + ",\"gst\":" + enableGst
+                            + ",\"tds\":" + enableTds + ",\"costCentres\":" + enableCostCentres + "}",
+                    "Updated company features for " + updated.name()
+            );
+        });
+        activeSession = new ActiveCompanySession(
+                updated,
+                activeSession.getCompanyDirectory(),
+                activeSession.getDatabaseFile(),
+                activeSession.getConnectionManager(),
+                activeSession.getTransactionManager(),
+                activeSession.getAuditLogService()
+        );
+        eventBus.publish(new ActiveCompanyChangedEvent(updated));
+        return updated;
+    }
+
     public String allocateNextCompanyCode(Path dataRoot) {
         int maxCode = 9999;
         if (Files.isDirectory(dataRoot)) {

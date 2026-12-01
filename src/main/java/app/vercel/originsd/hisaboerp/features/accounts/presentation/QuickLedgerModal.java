@@ -1,6 +1,7 @@
 package app.vercel.originsd.hisaboerp.features.accounts.presentation;
 
 import app.vercel.originsd.hisaboerp.app.ApplicationContext;
+import app.vercel.originsd.hisaboerp.app.HisaboApplication;
 import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMasterService;
@@ -51,6 +52,7 @@ public final class QuickLedgerModal {
             dialog.initOwner(owner);
         }
         dialog.setTitle("Quick Ledger Creation (Alt+C)");
+        HisaboApplication.loadAppIcon().ifPresent(dialog.getIcons()::add);
 
         TextField txtName = new TextField();
         txtName.setPromptText("Ledger Name");

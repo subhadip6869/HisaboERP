@@ -6,11 +6,14 @@ import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.logging.Logger;
 
 /**
@@ -23,6 +26,7 @@ public class HisaboApplication extends Application {
     public static final String APP_VERSION = "1.0.0";
     public static final String VENDOR = "OriginSD";
     private static final String MAIN_SHELL_FXML = "/app/vercel/originsd/hisaboerp/features/gateway/MainShell.fxml";
+    private static final String APP_ICON_PATH = "/app/vercel/originsd/hisaboerp/assets/icons/hisaboerp.png";
 
     private ApplicationContext context;
 
@@ -56,8 +60,20 @@ public class HisaboApplication extends Application {
         primaryStage.setTitle(APP_NAME + " - " + VENDOR);
         primaryStage.setMinWidth(1024);
         primaryStage.setMinHeight(680);
+        loadAppIcon().ifPresent(primaryStage.getIcons()::add);
         primaryStage.setScene(scene);
         primaryStage.show();
+    }
+
+    public static Optional<Image> loadAppIcon() {
+        try (InputStream stream = HisaboApplication.class.getResourceAsStream(APP_ICON_PATH)) {
+            if (stream != null) {
+                return Optional.of(new Image(stream));
+            }
+        } catch (IOException ignored) {
+            // Optional icon resource
+        }
+        return Optional.empty();
     }
 
     @Override

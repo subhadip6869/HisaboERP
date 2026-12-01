@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14B8A6"/>
+      <stop offset="100%" stop-color="#2DD4BF"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="24" fill="url(#bg)"/>
+  <!-- Ledger Book Spine -->
+  <rect x="30" y="28" width="12" height="72" rx="4" fill="url(#accent)"/>
+  <!-- Ledger Pages & Ruled Lines -->
+  <rect x="46" y="28" width="52" height="72" rx="6" fill="#F8FAFC"/>
+  <rect x="54" y="42" width="36" height="6" rx="3" fill="#0F766E"/>
+  <rect x="54" y="56" width="26" height="5" rx="2.5" fill="#94A3B8"/>
+  <rect x="54" y="68" width="36" height="5" rx="2.5" fill="#CBD5E1"/>
+  <rect x="54" y="80" width="22" height="5" rx="2.5" fill="#14B8A6"/>
+</svg>

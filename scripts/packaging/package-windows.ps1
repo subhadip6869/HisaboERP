@@ -53,6 +53,7 @@ jpackage --type exe `
          --vendor "OriginSD" `
          --copyright "Copyright OriginSD - Subhadip Dutta" `
          --app-version "$AppVersion" `
+         --icon "src/main/resources/app/vercel/originsd/hisaboerp/assets/icons/hisaboerp.ico" `
          --runtime-image $customJre `
          --input "target/jpackage-input" `
          --main-jar "$mainJar" `

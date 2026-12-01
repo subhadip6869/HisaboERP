@@ -15,7 +15,9 @@ import app.vercel.originsd.hisaboerp.features.accounts.presentation.QuickLedgerM
 import app.vercel.originsd.hisaboerp.features.banking.presentation.BankingController;
 import app.vercel.originsd.hisaboerp.features.company.domain.ActiveCompanyChangedEvent;
 import app.vercel.originsd.hisaboerp.features.company.domain.CompanyProfile;
+import app.vercel.originsd.hisaboerp.features.company.presentation.CompanyFeaturesModal;
 import app.vercel.originsd.hisaboerp.features.company.presentation.CompanyManagementController;
+import app.vercel.originsd.hisaboerp.features.company.presentation.SettingsController;
 import app.vercel.originsd.hisaboerp.features.inventory.presentation.InventoryMasterController;
 import app.vercel.originsd.hisaboerp.features.io.presentation.DataExchangeController;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
@@ -30,6 +32,8 @@ import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -482,8 +486,41 @@ public class MainShellController {
 
     @FXML private void onSelectCompanyAction() { onCompanyInfoAction(); }
     @FXML private void onShutCompanyAction() { context.getCompanyService().shutActiveCompany(); }
-    @FXML private void onChangeDateAction() { openPlaceholderTab("Working Date (F2)", "Change active voucher entry date."); }
-    @FXML private void onChangePeriodAction() { openPlaceholderTab("Financial Period (Alt+F2)", "Change active reporting financial period."); }
+
+    @FXML private void onChangeDateAction() {
+        Dialog<LocalDate> dialog = new Dialog<>();
+        dialog.setTitle("Working Date (F2)");
+        dialog.setHeaderText("Select active voucher working date");
+        DatePicker picker = new DatePicker(LocalDate.now());
+        dialog.getDialogPane().setContent(picker);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.setResultConverter(btn -> btn == ButtonType.OK ? picker.getValue() : null);
+        context.getThemeManager().applyThemeToScene(dialog.getDialogPane().getScene());
+        dialog.showAndWait().ifPresent(date -> {
+            lblCurrentDate.setText(date.format(FULL_DATE_FMT));
+            lblActiveDateBanner.setText("Date: " + date.format(BANNER_DATE_FMT));
+        });
+    }
+
+    @FXML private void onChangePeriodAction() {
+        Dialog<FinancialYear> dialog = new Dialog<>();
+        dialog.setTitle("Financial Period (Alt+F2)");
+        dialog.setHeaderText("Select Financial Year starting date (April 1)");
+        DatePicker picker = new DatePicker(FinancialYear.current().getStartDate());
+        dialog.getDialogPane().setContent(picker);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.setResultConverter(btn -> btn == ButtonType.OK && picker.getValue() != null
+                ? FinancialYear.forDate(picker.getValue()) : null);
+        context.getThemeManager().applyThemeToScene(dialog.getDialogPane().getScene());
+        dialog.showAndWait().ifPresent(fy -> {
+            lblCurrentPeriod.setText(fy.formatPeriod());
+            context.getActiveSession().ifPresentOrElse(
+                    s -> btnCompanyFyPill.setText(s.getProfile().name() + " (" + s.getProfile().companyCode() + ")  •  " + fy.getLabel()),
+                    () -> btnCompanyFyPill.setText("No Company Selected  •  " + fy.getLabel())
+            );
+        });
+    }
+
     @FXML private void onSwitchCompanyAction() { onCompanyInfoAction(); }
     @FXML private void onCompanyInfoAction() {
         setActiveNavButton(navCompanyInfo);
@@ -512,8 +549,21 @@ public class MainShellController {
     @FXML private void onDebitNoteAction() { openVoucherTab(VoucherParentType.DEBIT_NOTE, null); }
     private void onStockJournalAction() { openVoucherTab(VoucherParentType.STOCK_JOURNAL, null); }
 
-    @FXML private void onFeaturesAction() { openPlaceholderTab("Company Features (F11)", "Accounting, Inventory, and Statutory GST configuration."); }
-    @FXML private void onConfigureAction() { openPlaceholderTab("Settings (F12)", "Data directory, keyboard, and display preferences."); }
+    @FXML private void onFeaturesAction() {
+        CompanyFeaturesModal.showAndWait(
+                context,
+                rootPane.getScene() != null ? rootPane.getScene().getWindow() : null
+        );
+    }
+
+    @FXML private void onConfigureAction() {
+        openFxmlTab("Settings",
+                "/app/vercel/originsd/hisaboerp/features/company/SettingsView.fxml",
+                (SettingsController c) -> {
+                    c.initializeContext(context);
+                    lblStatusDataPath.setText("Data: " + context.getDefaultDataDirectory());
+                });
+    }
     @FXML private void onPrintAction() { openReportsTab("Financial Reports", ReportType.TRIAL_BALANCE); }
     @FXML private void onExportAction() { onImportAction(); }
     @FXML private void onImportAction() {

@@ -1,0 +1,79 @@
+package app.vercel.originsd.hisaboerp.features.company.presentation;
+
+import app.vercel.originsd.hisaboerp.app.ApplicationContext;
+import app.vercel.originsd.hisaboerp.core.theme.Theme;
+import javafx.collections.FXCollections;
+import javafx.fxml.FXML;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.stage.DirectoryChooser;
+import javafx.util.StringConverter;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/**
+ * Controller for F12 Application Settings (Data Directory & Theme configuration).
+ */
+public class SettingsController {
+
+    @FXML private TextField txtDataDir;
+    @FXML private ComboBox<Theme> cmbTheme;
+    @FXML private Label lblConfigPath;
+    @FXML private Label lblLogsPath;
+    @FXML private Label lblStatus;
+
+    private ApplicationContext context;
+
+    public void initializeContext(ApplicationContext context) {
+        this.context = context;
+        txtDataDir.setText(context.getDefaultDataDirectory().toString());
+        lblConfigPath.setText(context.getAppPaths().getConfigFile().toString());
+        lblLogsPath.setText(context.getAppPaths().getLogsDirectory().toString());
+
+        cmbTheme.setItems(FXCollections.observableArrayList(Theme.values()));
+        cmbTheme.setConverter(new StringConverter<>() {
+            @Override public String toString(Theme t) { return t == null ? "" : t.getDisplayName(); }
+            @Override public Theme fromString(String s) { return null; }
+        });
+        cmbTheme.setValue(context.getThemeManager().getCurrentTheme());
+    }
+
+    @FXML
+    private void onBrowseDataDir() {
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle("Select Company Data Directory");
+        Path current = Path.of(txtDataDir.getText().trim());
+        if (Files.isDirectory(current)) {
+            chooser.setInitialDirectory(current.toFile());
+        }
+        File selected = chooser.showDialog(txtDataDir.getScene().getWindow());
+        if (selected != null) {
+            txtDataDir.setText(selected.getAbsolutePath());
+        }
+    }
+
+    @FXML
+    private void onResetDefaultPath() {
+        txtDataDir.setText(context.getAppPaths().getDefaultCompanyDataDirectory().toString());
+    }
+
+    @FXML
+    private void onSaveSettings() {
+        try {
+            Path newDir = Path.of(txtDataDir.getText().trim()).toAbsolutePath().normalize();
+            Files.createDirectories(newDir);
+            context.getConfigService().setCompanyDataDirectory(newDir);
+
+            Theme selectedTheme = cmbTheme.getValue();
+            if (selectedTheme != null) {
+                context.getThemeManager().applyTheme(selectedTheme);
+            }
+            lblStatus.setText("Settings saved. Data directory: " + newDir);
+        } catch (Exception ex) {
+            lblStatus.setText("Error saving settings: " + ex.getMessage());
+        }
+    }
+}
