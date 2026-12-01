@@ -4,6 +4,7 @@ import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
+import app.vercel.originsd.hisaboerp.features.reports.domain.DrillDownTarget;
 import app.vercel.originsd.hisaboerp.features.reports.domain.FinancialReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportFilter;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportResult;
@@ -47,8 +48,7 @@ public final class BalanceSheetReportGenerator implements FinancialReportGenerat
                 WHERE l.is_active = 1 AND g.nature IN ('ASSET', 'LIABILITY')
                 ORDER BY g.nature, g.sort_order, l.name
                 """;
-        ReportResult pnl = pnlGenerator.generate(filter);
-        BigDecimal netProfit = MoneyUtils.subtract(pnl.totalCredit(), pnl.totalDebit());
+        BigDecimal netProfit = pnlGenerator.computeNetProfit(filter);
 
         return transactionManager.executeReadOnly(conn -> {
             List<ReportRow> rows = new ArrayList<>();
@@ -72,7 +72,7 @@ public final class BalanceSheetReportGenerator implements FinancialReportGenerat
                             rs.getString("group_name"),
                             dr, cr,
                             rs.getLong("id"),
-                            "LEDGER_STATEMENT"
+                            DrillDownTarget.LEDGER_STATEMENT
                     ));
                 }
             }

@@ -12,6 +12,7 @@ import app.vercel.originsd.hisaboerp.features.accounts.domain.AccountNature;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.LedgerCommandRepository;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.LedgerQueryRepository;
+import app.vercel.originsd.hisaboerp.features.statutory.domain.GstRegistrationType;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -95,7 +96,7 @@ public final class AccountMasterService {
             Ledger toCreate = new Ledger(
                     0L, trimmedName, null, group.id(), group.name(),
                     scaledOpening, effectiveType, scaledOpening, effectiveType,
-                    gstin, stateCode, null, "REGULAR",
+                    gstin, stateCode, null, GstRegistrationType.REGULAR,
                     MoneyUtils.ZERO, 0, null, null, null, false, true
             );
             Ledger created = ledgerCommandRepository.create(toCreate);
@@ -109,6 +110,42 @@ public final class AccountMasterService {
                     "Created ledger " + created.name()
             );
             return created;
+        });
+    }
+
+    public Ledger updateLedger(long ledgerId, String newName, long groupId, String gstin, String stateCode) {
+        Ledger existing = ledgerQueryRepository.findById(ledgerId)
+                .orElseThrow(() -> new AccountingValidationException("Ledger not found."));
+        if (newName == null || newName.isBlank()) {
+            throw new AccountingValidationException("Ledger name must not be blank.");
+        }
+        String trimmed = newName.trim();
+        ledgerQueryRepository.findByName(trimmed).ifPresent(dup -> {
+            if (dup.id() != ledgerId) {
+                throw new AccountingValidationException("Another ledger named '" + trimmed + "' already exists.");
+            }
+        });
+        AccountGroup group = groupRepository.findById(groupId)
+                .orElseThrow(() -> new AccountingValidationException("Invalid Account Group selected."));
+
+        return transactionManager.executeInTransaction(conn -> {
+            Ledger updated = new Ledger(
+                    existing.id(), trimmed, existing.alias(), group.id(), group.name(),
+                    existing.openingBalance(), existing.openingBalanceType(),
+                    existing.currentBalance(), existing.currentBalanceType(),
+                    gstin, stateCode, existing.pan(), existing.registrationType(),
+                    existing.creditLimit(), existing.creditDays(),
+                    existing.bankAccountNo(), existing.ifscCode(), existing.bankName(),
+                    existing.systemDefault(), existing.active()
+            );
+            ledgerCommandRepository.update(updated);
+            auditLogService.record(
+                    conn, "LEDGER", ledgerId, AuditAction.UPDATE,
+                    "{\"name\":\"" + existing.name() + "\"}",
+                    "{\"name\":\"" + updated.name() + "\"}",
+                    "Updated ledger " + updated.name()
+            );
+            return ledgerQueryRepository.findById(ledgerId).orElse(updated);
         });
     }
 

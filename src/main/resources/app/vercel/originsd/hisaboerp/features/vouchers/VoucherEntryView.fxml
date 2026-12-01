@@ -68,7 +68,8 @@
                 <ComboBox fx:id="cmbDrCr" minWidth="95" prefWidth="95"/>
                 <ComboBox fx:id="cmbLedger" HBox.hgrow="ALWAYS" maxWidth="Infinity" promptText="Select Ledger..."/>
                 <TextField fx:id="txtAmount" promptText="Amount (₹)" prefWidth="130" onAction="#onAddLine"/>
-                <Button text="Add Line" styleClass="top-icon-btn" onAction="#onAddLine"/>
+                <Button fx:id="btnAddOrUpdateLine" text="Add Line" styleClass="top-icon-btn" onAction="#onAddLine"/>
+                <Button text="Edit Line" styleClass="top-icon-btn" onAction="#onEditSelectedLine"/>
                 <Button text="Remove" styleClass="top-icon-btn" onAction="#onRemoveSelectedLine"/>
             </HBox>
 
@@ -94,8 +95,9 @@
             <HBox alignment="CENTER_LEFT" spacing="8">
                 <Label text="Narration:"/>
                 <TextField fx:id="txtNarration" promptText="Being transaction recorded..." HBox.hgrow="ALWAYS"/>
+                <Button fx:id="btnCancelAlter" text="Cancel Alter" styleClass="top-icon-btn" onAction="#onCancelAlter" visible="false" managed="false"/>
                 <Button text="Clear" styleClass="top-icon-btn" onAction="#onClearForm"/>
-                <Button text="Save Voucher (Ctrl+A)" styleClass="brand-primary-btn" onAction="#onSaveVoucher"/>
+                <Button fx:id="btnSaveVoucher" text="Save Voucher (Ctrl+A)" styleClass="brand-primary-btn" onAction="#onSaveVoucher"/>
             </HBox>
 
             <Label fx:id="lblStatus" text="" styleClass="secondary-text"/>
@@ -106,6 +108,7 @@
             <HBox alignment="CENTER_LEFT" spacing="8">
                 <Label text="Recent Vouchers" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
                 <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Alter" styleClass="top-icon-btn" onAction="#onAlterSelected"/>
                 <Button text="Duplicate (Alt+2)" styleClass="top-icon-btn" onAction="#onDuplicateSelected"/>
                 <Button text="Cancel (Alt+X)" styleClass="top-icon-btn" onAction="#onCancelSelected"/>
             </HBox>

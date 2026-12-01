@@ -26,6 +26,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Orchestrates ACID voucher posting, ledger & stock balance updates, cancellation (Alt+X), and duplication (Alt+2).
@@ -174,6 +175,87 @@ public final class VoucherService {
                 source.inventoryEntries()
         );
         return postVoucher(clone);
+    }
+
+    /**
+     * Alters an existing voucher atomically (including restoring a CANCELLED voucher back to POSTED):
+     * reverses old balances only if previously POSTED, validates new lines, updates the voucher,
+     * applies new balances, and records UPDATE or RESTORE in audit_logs.
+     */
+    public Voucher updateVoucher(long voucherId, Voucher updatedDraft) {
+        Objects.requireNonNull(updatedDraft, "updatedDraft must not be null");
+        Voucher existing = queryRepository.findById(voucherId)
+                .orElseThrow(() -> new AccountingValidationException("Voucher not found: " + voucherId));
+        boolean wasCancelled = existing.status() == VoucherStatus.CANCELLED;
+
+        Voucher toValidate = new Voucher(
+                existing.id(),
+                existing.voucherNumber(),
+                existing.voucherTypeId(),
+                existing.voucherTypeCode(),
+                updatedDraft.voucherDate(),
+                updatedDraft.effectiveDate(),
+                updatedDraft.referenceNo(),
+                updatedDraft.referenceDate(),
+                updatedDraft.partyLedgerId(),
+                updatedDraft.partyLedgerName(),
+                updatedDraft.narration(),
+                MoneyUtils.ZERO,
+                VoucherStatus.POSTED,
+                updatedDraft.optional(),
+                updatedDraft.placeOfSupplyStateCode(),
+                updatedDraft.entries(),
+                updatedDraft.inventoryEntries()
+        );
+        strategyRegistry.getStrategy(existing.voucherTypeCode()).validate(toValidate);
+        BigDecimal newTotalAmount = computeTotalAmount(toValidate);
+
+        Voucher finalVoucher = new Voucher(
+                existing.id(),
+                existing.voucherNumber(),
+                existing.voucherTypeId(),
+                existing.voucherTypeCode(),
+                toValidate.voucherDate(),
+                toValidate.effectiveDate(),
+                toValidate.referenceNo(),
+                toValidate.referenceDate(),
+                toValidate.partyLedgerId(),
+                toValidate.partyLedgerName(),
+                toValidate.narration(),
+                newTotalAmount,
+                VoucherStatus.POSTED,
+                toValidate.optional(),
+                toValidate.placeOfSupplyStateCode(),
+                toValidate.entries(),
+                toValidate.inventoryEntries()
+        );
+
+        return transactionManager.executeInTransaction(conn -> {
+            if (!wasCancelled && !existing.optional()) {
+                applyLedgerEffects(conn, existing.entries(), true);
+                applyInventoryEffects(conn, existing.inventoryEntries(), true);
+            }
+            commandRepository.update(conn, finalVoucher);
+            if (!finalVoucher.optional()) {
+                applyLedgerEffects(conn, finalVoucher.entries(), false);
+                applyInventoryEffects(conn, finalVoucher.inventoryEntries(), false);
+            }
+            auditLogService.record(
+                    conn,
+                    "VOUCHER",
+                    voucherId,
+                    wasCancelled ? AuditAction.RESTORE : AuditAction.UPDATE,
+                    "{\"status\":\"" + existing.status().name() + "\",\"amount\":\"" + MoneyUtils.toDbString(existing.totalAmount()) + "\"}",
+                    "{\"status\":\"POSTED\",\"amount\":\"" + MoneyUtils.toDbString(finalVoucher.totalAmount()) + "\"}",
+                    (wasCancelled ? "Restored & altered " : "Altered ")
+                            + existing.voucherTypeCode().getDisplayName() + " #" + existing.voucherNumber()
+            );
+            return queryRepository.findById(voucherId).orElseThrow();
+        });
+    }
+
+    public Optional<Voucher> findById(long voucherId) {
+        return queryRepository.findById(voucherId);
     }
 
     public List<Voucher> listRecentVouchers(int limit) {

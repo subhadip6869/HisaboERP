@@ -114,6 +114,17 @@ class XmlAndReportExportTest {
         assertThat(tb.totalDebit()).isEqualByComparingTo("25000.0000");
         assertThat(tb.totalCredit()).isEqualByComparingTo("25000.0000");
 
+        ReportResult pnlResult = reportService.generate(ReportType.PROFIT_AND_LOSS,
+                new ReportFilter(LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), null, true));
+        assertThat(pnlResult.summaryNote()).contains("Net Profit");
+        assertThat(pnlResult.totalDebit()).isEqualByComparingTo("25000.0000");
+        assertThat(pnlResult.totalCredit()).isEqualByComparingTo("25000.0000");
+
+        ReportResult bsResult = reportService.generate(ReportType.BALANCE_SHEET,
+                new ReportFilter(LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31), null, true));
+        assertThat(bsResult.totalDebit()).isEqualByComparingTo("25000.0000");
+        assertThat(bsResult.totalCredit()).isEqualByComparingTo("25000.0000");
+
         Path pdf = tempDir.resolve("exports").resolve("tb.pdf");
         Path xlsx = tempDir.resolve("exports").resolve("tb.xlsx");
         PdfReportExporter.export(tb, "Source Co", pdf);

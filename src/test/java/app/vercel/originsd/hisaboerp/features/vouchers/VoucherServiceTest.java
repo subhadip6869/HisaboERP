@@ -117,11 +117,42 @@ class VoucherServiceTest {
         assertThat(dup.voucherNumber()).isEqualTo("2");
         assertThat(ledgerRepo.findById(rent.id()).orElseThrow().currentBalance()).isEqualByComparingTo("10000.0000");
 
+        // 3b. Alter duplicated voucher: change amount from 5000 -> 7500
+        Voucher altered = voucherService.updateVoucher(dup.id(), new Voucher(
+                dup.id(), dup.voucherNumber(), dup.voucherTypeId(), dup.voucherTypeCode(),
+                LocalDate.of(2026, 5, 6), LocalDate.of(2026, 5, 6),
+                "REF-7500", null, null, null, "Updated May Rent",
+                MoneyUtils.ZERO, VoucherStatus.POSTED, false, "19",
+                List.of(
+                        new VoucherEntry(0L, 1, rent.id(), rent.name(), DrCr.DR, new BigDecimal("7500"), null, null, null, null),
+                        new VoucherEntry(0L, 2, cash.id(), cash.name(), DrCr.CR, new BigDecimal("7500"), null, null, null, null)
+                ),
+                List.of()
+        ));
+        assertThat(altered.totalAmount()).isEqualByComparingTo("7500.0000");
+        assertThat(ledgerRepo.findById(rent.id()).orElseThrow().currentBalance()).isEqualByComparingTo("12500.0000");
+
         // 4. Cancel original voucher (Alt+X) preserves voucher number & reverses balance
         Voucher cancelled = voucherService.cancelVoucher(saved.id());
         assertThat(cancelled.status()).isEqualTo(VoucherStatus.CANCELLED);
         assertThat(cancelled.voucherNumber()).isEqualTo("1");
-        assertThat(ledgerRepo.findById(rent.id()).orElseThrow().currentBalance()).isEqualByComparingTo("5000.0000");
+        assertThat(ledgerRepo.findById(rent.id()).orElseThrow().currentBalance()).isEqualByComparingTo("7500.0000");
+
+        // 4b. Alter & Restore cancelled voucher #1 -> restores to POSTED and applies new balance without double-reversing
+        Voucher restored = voucherService.updateVoucher(cancelled.id(), new Voucher(
+                cancelled.id(), cancelled.voucherNumber(), cancelled.voucherTypeId(), cancelled.voucherTypeCode(),
+                LocalDate.of(2026, 4, 5), LocalDate.of(2026, 4, 5),
+                null, null, null, null, "Restored April Rent",
+                MoneyUtils.ZERO, VoucherStatus.POSTED, false, "19",
+                List.of(
+                        new VoucherEntry(0L, 1, rent.id(), rent.name(), DrCr.DR, new BigDecimal("2500"), null, null, null, null),
+                        new VoucherEntry(0L, 2, cash.id(), cash.name(), DrCr.CR, new BigDecimal("2500"), null, null, null, null)
+                ),
+                List.of()
+        ));
+        assertThat(restored.status()).isEqualTo(VoucherStatus.POSTED);
+        assertThat(restored.voucherNumber()).isEqualTo("1");
+        assertThat(ledgerRepo.findById(rent.id()).orElseThrow().currentBalance()).isEqualByComparingTo("10000.0000");
 
         // 5. Contra rejects non-Cash/Bank ledgers
         Voucher invalidContra = new Voucher(

@@ -8,10 +8,12 @@ import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.io.application.ExcelReportExporter;
 import app.vercel.originsd.hisaboerp.features.io.application.PdfReportExporter;
 import app.vercel.originsd.hisaboerp.features.reports.application.ReportService;
+import app.vercel.originsd.hisaboerp.features.reports.domain.DrillDownTarget;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportFilter;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportResult;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportRow;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.OpenVoucherForAlterEvent;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -176,12 +178,14 @@ public class ReportsController {
         if (row == null || row.drillDownEntityId() == null) {
             return;
         }
-        if ("LEDGER_STATEMENT".equals(row.drillDownTarget())) {
+        if (row.drillDownTarget() == DrillDownTarget.LEDGER_STATEMENT) {
             cmbLedger.getItems().stream()
                     .filter(l -> l.id() == row.drillDownEntityId())
                     .findFirst()
                     .ifPresent(l -> cmbLedger.setValue(l));
             cmbReportType.setValue(ReportType.LEDGER_STATEMENT);
+        } else if (row.drillDownTarget() == DrillDownTarget.VOUCHER) {
+            context.getEventBus().publish(new OpenVoucherForAlterEvent(row.drillDownEntityId()));
         }
     }
 

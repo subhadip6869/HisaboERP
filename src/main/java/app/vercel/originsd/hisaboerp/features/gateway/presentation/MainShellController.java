@@ -20,6 +20,7 @@ import app.vercel.originsd.hisaboerp.features.inventory.presentation.InventoryMa
 import app.vercel.originsd.hisaboerp.features.io.presentation.DataExchangeController;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
 import app.vercel.originsd.hisaboerp.features.reports.presentation.ReportsController;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.OpenVoucherForAlterEvent;
 import app.vercel.originsd.hisaboerp.features.vouchers.presentation.VoucherEntryController;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -121,7 +122,23 @@ public class MainShellController {
         registerGlobalShortcuts();
         registerNavigationHotkeys();
         context.getEventBus().subscribe(ActiveCompanyChangedEvent.class, this::onActiveCompanyChanged);
+        context.getEventBus().subscribe(OpenVoucherForAlterEvent.class, this::onOpenVoucherForAlter);
         autoOpenLastCompany();
+    }
+
+    private void onOpenVoucherForAlter(OpenVoucherForAlterEvent event) {
+        Platform.runLater(() -> context.createVoucherService()
+                .flatMap(s -> s.findById(event.voucherId()))
+                .ifPresent(voucher -> {
+                    openVoucherTab(voucher.voucherTypeCode(), null);
+                    String tabTitle = voucher.voucherTypeCode().getDisplayName() + " (" + voucher.voucherTypeCode().getShortcut() + ")";
+                    for (Tab tab : workspaceTabPane.getTabs()) {
+                        if (tabTitle.equals(tab.getText()) && tab.getUserData() instanceof VoucherEntryController c) {
+                            c.loadVoucherForAlter(voucher.id());
+                            break;
+                        }
+                    }
+                }));
     }
 
     private void autoOpenLastCompany() {

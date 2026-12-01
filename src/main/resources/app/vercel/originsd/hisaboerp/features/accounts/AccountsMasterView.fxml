@@ -35,7 +35,9 @@
             <HBox alignment="CENTER_LEFT" spacing="8">
                 <Label text="Chart of Accounts &amp; Ledgers" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <TextField fx:id="txtSearchLedger" promptText="Search ledgers..." prefWidth="200"/>
+                <TextField fx:id="txtSearchLedger" promptText="Search ledgers..." prefWidth="180"/>
+                <Button text="Edit Selected" styleClass="top-icon-btn" onAction="#onEditSelected"/>
+                <Button text="Delete" styleClass="top-icon-btn" onAction="#onDeleteSelected"/>
                 <Button text="Refresh" styleClass="top-icon-btn" onAction="#onRefresh"/>
             </HBox>
             <TableView fx:id="tblLedgers" minHeight="260" prefHeight="340" VBox.vgrow="ALWAYS">
@@ -49,9 +51,9 @@
             <Label fx:id="lblStatus" text="" styleClass="secondary-text"/>
         </VBox>
 
-        <!-- Right: Create Ledger -->
+        <!-- Right: Create / Alter Ledger -->
         <VBox GridPane.columnIndex="1" styleClass="surface-card" spacing="10">
-            <Label text="Create Ledger (Alt+C)" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+            <Label fx:id="lblFormTitle" text="Create Ledger (Alt+C)" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
             <Separator/>
             <GridPane hgap="10" vgap="8">
                 <columnConstraints>
@@ -77,8 +79,9 @@
                 <Label text="State Code" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
                 <TextField fx:id="txtStateCode" text="19" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
             </GridPane>
-            <HBox alignment="CENTER_RIGHT">
-                <Button text="Save Ledger (Ctrl+A)" styleClass="brand-primary-btn" onAction="#onCreateLedger"/>
+            <HBox alignment="CENTER_RIGHT" spacing="8">
+                <Button fx:id="btnCancelEdit" text="Cancel Edit" styleClass="top-icon-btn" onAction="#onCancelEdit" visible="false" managed="false"/>
+                <Button fx:id="btnSaveLedger" text="Save Ledger (Ctrl+A)" styleClass="brand-primary-btn" onAction="#onSaveLedger"/>
             </HBox>
         </VBox>
     </GridPane>

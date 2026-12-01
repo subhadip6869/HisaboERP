@@ -13,7 +13,7 @@ public record ReportRow(
         BigDecimal debitAmount,
         BigDecimal creditAmount,
         Long drillDownEntityId,
-        String drillDownTarget
+        DrillDownTarget drillDownTarget
 ) {
     public ReportRow {
         debitAmount = MoneyUtils.scaleInternal(debitAmount);

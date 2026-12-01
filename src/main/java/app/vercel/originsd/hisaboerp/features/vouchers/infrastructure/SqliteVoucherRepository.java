@@ -108,6 +108,50 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
             }
         }
 
+        insertLines(conn, voucherId, voucher);
+        return findByIdInternal(conn, voucherId).orElseThrow();
+    }
+
+    @Override
+    public void update(Connection conn, Voucher voucher) throws SQLException {
+        String updateHeaderSql = """
+                UPDATE vouchers SET
+                    voucher_date = ?, effective_date = ?, reference_no = ?, reference_date = ?,
+                    party_ledger_id = ?, narration = ?, total_amount = ?, status = ?,
+                    cancelled_at = CASE WHEN ? = 'POSTED' THEN NULL ELSE cancelled_at END,
+                    place_of_supply_state_code = ?, updated_at = datetime('now')
+                WHERE id = ?
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(updateHeaderSql)) {
+            ps.setString(1, voucher.voucherDate().toString());
+            ps.setString(2, voucher.effectiveDate().toString());
+            ps.setString(3, voucher.referenceNo());
+            ps.setString(4, voucher.referenceDate() == null ? null : voucher.referenceDate().toString());
+            if (voucher.partyLedgerId() != null) {
+                ps.setLong(5, voucher.partyLedgerId());
+            } else {
+                ps.setNull(5, java.sql.Types.INTEGER);
+            }
+            ps.setString(6, voucher.narration());
+            ps.setString(7, MoneyUtils.toDbString(voucher.totalAmount()));
+            ps.setString(8, voucher.status().name());
+            ps.setString(9, voucher.status().name());
+            ps.setString(10, voucher.placeOfSupplyStateCode());
+            ps.setLong(11, voucher.id());
+            ps.executeUpdate();
+        }
+        try (PreparedStatement delEntries = conn.prepareStatement("DELETE FROM voucher_entries WHERE voucher_id = ?")) {
+            delEntries.setLong(1, voucher.id());
+            delEntries.executeUpdate();
+        }
+        try (PreparedStatement delInv = conn.prepareStatement("DELETE FROM voucher_inventory_entries WHERE voucher_id = ?")) {
+            delInv.setLong(1, voucher.id());
+            delInv.executeUpdate();
+        }
+        insertLines(conn, voucher.id(), voucher);
+    }
+
+    private void insertLines(Connection conn, long voucherId, Voucher voucher) throws SQLException {
         String entrySql = """
                 INSERT INTO voucher_entries (
                     voucher_id, line_no, ledger_id, entry_type, amount,
@@ -165,8 +209,6 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                 ps.executeUpdate();
             }
         }
-
-        return findByIdInternal(conn, voucherId).orElseThrow();
     }
 
     @Override

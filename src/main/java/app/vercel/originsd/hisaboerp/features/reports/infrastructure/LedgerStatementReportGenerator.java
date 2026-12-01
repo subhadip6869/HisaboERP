@@ -6,6 +6,7 @@ import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.LedgerQueryRepository;
+import app.vercel.originsd.hisaboerp.features.reports.domain.DrillDownTarget;
 import app.vercel.originsd.hisaboerp.features.reports.domain.FinancialReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportFilter;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportResult;
@@ -88,7 +89,7 @@ public final class LedgerStatementReportGenerator implements FinancialReportGene
                         String particulars = rs.getString("voucher_date") + "  #" + rs.getString("voucher_number")
                                 + (rs.getString("narration") != null ? " — " + rs.getString("narration") : "");
                         rows.add(new ReportRow(particulars, rs.getString("voucher_type_code"),
-                                dr, cr, rs.getLong("voucher_id"), "VOUCHER"));
+                                dr, cr, rs.getLong("voucher_id"), DrillDownTarget.VOUCHER));
                     }
                 }
             }

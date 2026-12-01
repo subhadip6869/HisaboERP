@@ -63,6 +63,7 @@ public class VoucherEntryController {
     @FXML private ComboBox<DrCr> cmbDrCr;
     @FXML private ComboBox<Ledger> cmbLedger;
     @FXML private TextField txtAmount;
+    @FXML private Button btnAddOrUpdateLine;
 
     @FXML private TableView<VoucherEntry> tblLines;
     @FXML private TableColumn<VoucherEntry, String> colDrCr;
@@ -75,6 +76,8 @@ public class VoucherEntryController {
     @FXML private Label lblDiff;
     @FXML private Label lblInvCount;
     @FXML private TextField txtNarration;
+    @FXML private Button btnCancelAlter;
+    @FXML private Button btnSaveVoucher;
     @FXML private Label lblStatus;
 
     @FXML private TableView<Voucher> tblRecent;
@@ -88,6 +91,8 @@ public class VoucherEntryController {
     private final List<VoucherInventoryEntry> draftInventoryLines = new ArrayList<>();
     private ApplicationContext context;
     private VoucherParentType currentVoucherType = VoucherParentType.PAYMENT;
+    private Long editingVoucherId = null;
+    private int editingLineIndex = -1;
 
     public void initializeContext(ApplicationContext context, VoucherParentType initialType) {
         this.context = context;
@@ -138,6 +143,28 @@ public class VoucherEntryController {
         txtNarration.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.isControlDown() && event.getCode() == KeyCode.A) {
                 onSaveVoucher();
+                event.consume();
+            }
+        });
+        tblLines.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2 && tblLines.getSelectionModel().getSelectedItem() != null) {
+                onEditSelectedLine();
+            }
+        });
+        tblRecent.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2 && tblRecent.getSelectionModel().getSelectedItem() != null) {
+                onAlterSelected();
+            }
+        });
+        tblRecent.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER && tblRecent.getSelectionModel().getSelectedItem() != null) {
+                onAlterSelected();
+                event.consume();
+            } else if (event.isAltDown() && (event.getCode() == KeyCode.DIGIT2 || event.getCode() == KeyCode.NUMPAD2)) {
+                onDuplicateSelected();
+                event.consume();
+            } else if (event.isAltDown() && event.getCode() == KeyCode.X) {
+                onCancelSelected();
                 event.consume();
             }
         });
@@ -303,10 +330,24 @@ public class VoucherEntryController {
                 return;
             }
             VoucherEntry entry = new VoucherEntry(
-                    0L, draftLines.size() + 1, ledger.id(), ledger.name(),
-                    cmbDrCr.getValue(), amount, null, null, null, null
+                    0L,
+                    editingLineIndex >= 0 ? editingLineIndex + 1 : draftLines.size() + 1,
+                    ledger.id(),
+                    ledger.name(),
+                    cmbDrCr.getValue(),
+                    amount,
+                    null,
+                    null,
+                    null,
+                    null
             );
-            draftLines.add(entry);
+            if (editingLineIndex >= 0 && editingLineIndex < draftLines.size()) {
+                draftLines.set(editingLineIndex, entry);
+                editingLineIndex = -1;
+                btnAddOrUpdateLine.setText("Add Line");
+            } else {
+                draftLines.add(entry);
+            }
             txtAmount.clear();
             cmbDrCr.setValue(cmbDrCr.getValue().opposite());
             updateTotals();
@@ -317,10 +358,32 @@ public class VoucherEntryController {
     }
 
     @FXML
+    private void onEditSelectedLine() {
+        int idx = tblLines.getSelectionModel().getSelectedIndex();
+        if (idx < 0) {
+            lblStatus.setText("Select a line in the voucher table to edit.");
+            return;
+        }
+        VoucherEntry selected = draftLines.get(idx);
+        editingLineIndex = idx;
+        btnAddOrUpdateLine.setText("Update Line");
+        cmbDrCr.setValue(selected.entryType());
+        cmbLedger.getItems().stream()
+                .filter(l -> l.id() == selected.ledgerId())
+                .findFirst()
+                .ifPresent(l -> cmbLedger.setValue(l));
+        txtAmount.setText(MoneyUtils.scaleDisplay(selected.amount()).toPlainString());
+        txtAmount.requestFocus();
+        txtAmount.selectAll();
+    }
+
+    @FXML
     private void onRemoveSelectedLine() {
         VoucherEntry selected = tblLines.getSelectionModel().getSelectedItem();
         if (selected != null) {
             draftLines.remove(selected);
+            editingLineIndex = -1;
+            btnAddOrUpdateLine.setText("Add Line");
             updateTotals();
         }
     }
@@ -329,12 +392,61 @@ public class VoucherEntryController {
     private void onClearForm() {
         draftLines.clear();
         draftInventoryLines.clear();
+        editingLineIndex = -1;
+        btnAddOrUpdateLine.setText("Add Line");
         lblInvCount.setText("");
         txtRefNo.clear();
         txtNarration.clear();
         txtAmount.clear();
         updateTotals();
         lblStatus.setText("Form cleared.");
+    }
+
+    @FXML
+    private void onCancelAlter() {
+        editingVoucherId = null;
+        btnCancelAlter.setVisible(false);
+        btnCancelAlter.setManaged(false);
+        btnSaveVoucher.setText("Save Voucher (Ctrl+A)");
+        setVoucherType(currentVoucherType);
+        onClearForm();
+    }
+
+    @FXML
+    private void onAlterSelected() {
+        Voucher selected = tblRecent.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            lblStatus.setText("Select a voucher from Recent Vouchers to alter.");
+            return;
+        }
+        loadVoucherForAlter(selected.id());
+    }
+
+    public void loadVoucherForAlter(long voucherId) {
+        context.createVoucherService().flatMap(s -> s.findById(voucherId)).ifPresent(v -> {
+            boolean wasCancelled = v.status() == VoucherStatus.CANCELLED;
+            setVoucherType(v.voucherTypeCode());
+            editingVoucherId = v.id();
+            lblVoucherHeader.setText((wasCancelled ? "Restore & Alter " : "Alter ")
+                    + v.voucherTypeCode().getDisplayName() + " #" + v.voucherNumber());
+            btnSaveVoucher.setText(wasCancelled ? "Restore & Save (Ctrl+A)" : "Update Voucher (Ctrl+A)");
+            btnCancelAlter.setVisible(true);
+            btnCancelAlter.setManaged(true);
+
+            dpVoucherDate.setValue(v.voucherDate());
+            txtRefNo.setText(v.referenceNo() == null ? "" : v.referenceNo());
+            if (v.placeOfSupplyStateCode() != null) {
+                txtPosStateCode.setText(v.placeOfSupplyStateCode());
+            }
+            txtNarration.setText(v.narration() == null ? "" : v.narration());
+
+            draftLines.setAll(v.entries());
+            draftInventoryLines.clear();
+            draftInventoryLines.addAll(v.inventoryEntries());
+            lblInvCount.setText(draftInventoryLines.isEmpty() ? "" : "Items: " + draftInventoryLines.size());
+            updateTotals();
+            lblStatus.setText("Editing " + v.voucherTypeCode().getDisplayName() + " #" + v.voucherNumber());
+        });
     }
 
     @FXML
@@ -346,18 +458,27 @@ public class VoucherEntryController {
         }
         try {
             Voucher draft = new Voucher(
-                    0L, null, 0L, currentVoucherType,
+                    editingVoucherId != null ? editingVoucherId : 0L,
+                    null, 0L, currentVoucherType,
                     dpVoucherDate.getValue() != null ? dpVoucherDate.getValue() : LocalDate.now(),
                     dpVoucherDate.getValue() != null ? dpVoucherDate.getValue() : LocalDate.now(),
                     txtRefNo.getText(), null, null, null, txtNarration.getText(),
                     MoneyUtils.ZERO, VoucherStatus.POSTED, false, txtPosStateCode.getText(),
                     new ArrayList<>(draftLines), new ArrayList<>(draftInventoryLines)
             );
-            Voucher saved = serviceOpt.get().postVoucher(draft);
-            onClearForm();
-            refreshMastersAndRecent();
-            lblStatus.setText("Saved " + saved.voucherTypeCode().getDisplayName()
-                    + " #" + saved.voucherNumber() + " for ₹ " + IndianCurrencyFormatter.format(saved.totalAmount()));
+            if (editingVoucherId != null) {
+                Voucher updated = serviceOpt.get().updateVoucher(editingVoucherId, draft);
+                onCancelAlter();
+                refreshMastersAndRecent();
+                lblStatus.setText("Updated " + updated.voucherTypeCode().getDisplayName()
+                        + " #" + updated.voucherNumber() + " for ₹ " + IndianCurrencyFormatter.format(updated.totalAmount()));
+            } else {
+                Voucher saved = serviceOpt.get().postVoucher(draft);
+                onClearForm();
+                refreshMastersAndRecent();
+                lblStatus.setText("Saved " + saved.voucherTypeCode().getDisplayName()
+                        + " #" + saved.voucherNumber() + " for ₹ " + IndianCurrencyFormatter.format(saved.totalAmount()));
+            }
         } catch (Exception ex) {
             lblStatus.setText("Error: " + ex.getMessage());
         }

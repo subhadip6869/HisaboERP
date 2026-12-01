@@ -4,6 +4,7 @@ import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.LedgerQueryRepository;
+import app.vercel.originsd.hisaboerp.features.reports.domain.DrillDownTarget;
 import app.vercel.originsd.hisaboerp.features.reports.domain.FinancialReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportFilter;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportResult;
@@ -46,7 +47,7 @@ public final class TrialBalanceReportGenerator implements FinancialReportGenerat
             BigDecimal cr = l.currentBalanceType() == DrCr.CR ? l.currentBalance() : MoneyUtils.ZERO;
             totalDr = MoneyUtils.add(totalDr, dr);
             totalCr = MoneyUtils.add(totalCr, cr);
-            rows.add(new ReportRow(l.name(), l.groupName(), dr, cr, l.id(), "LEDGER_STATEMENT"));
+            rows.add(new ReportRow(l.name(), l.groupName(), dr, cr, l.id(), DrillDownTarget.LEDGER_STATEMENT));
         }
 
         BigDecimal diff = MoneyUtils.subtract(totalDr, totalCr).abs();

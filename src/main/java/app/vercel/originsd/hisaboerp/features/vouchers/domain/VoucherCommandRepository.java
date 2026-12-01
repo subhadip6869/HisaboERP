@@ -12,5 +12,7 @@ public interface VoucherCommandRepository {
 
     Voucher insert(Connection conn, Voucher voucher) throws SQLException;
 
+    void update(Connection conn, Voucher voucher) throws SQLException;
+
     void markCancelled(Connection conn, long voucherId) throws SQLException;
 }

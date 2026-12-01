@@ -29,5 +29,9 @@ public interface StockItemRepository {
 
     StockItem createItem(StockItem item);
 
+    void updateItem(StockItem item);
+
+    void softDeleteItem(long stockItemId);
+
     void updateStockBalance(Connection conn, long stockItemId, BigDecimal newQty, BigDecimal newValue) throws SQLException;
 }

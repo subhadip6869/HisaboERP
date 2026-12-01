@@ -3,6 +3,7 @@ package app.vercel.originsd.hisaboerp.features.reports.infrastructure;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
+import app.vercel.originsd.hisaboerp.features.reports.domain.DrillDownTarget;
 import app.vercel.originsd.hisaboerp.features.reports.domain.FinancialReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportFilter;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportResult;
@@ -76,7 +77,7 @@ public final class GstSummaryReportGenerator implements FinancialReportGenerator
                                 type + (pos != null ? " (POS: " + pos + ")" : ""),
                                 dr, cr,
                                 rs.getLong("id"),
-                                "VOUCHER"
+                                DrillDownTarget.VOUCHER
                         ));
                     }
                 }

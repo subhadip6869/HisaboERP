@@ -2,6 +2,7 @@ package app.vercel.originsd.hisaboerp.features.accounts.domain;
 
 import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.features.statutory.domain.GstRegistrationType;
 
 import java.math.BigDecimal;
 import java.util.Objects;
@@ -22,7 +23,7 @@ public record Ledger(
         String gstin,
         String stateCode,
         String pan,
-        String registrationType,
+        GstRegistrationType registrationType,
         BigDecimal creditLimit,
         int creditDays,
         String bankAccountNo,
@@ -43,5 +44,8 @@ public record Ledger(
         creditLimit = MoneyUtils.scaleInternal(creditLimit);
         Objects.requireNonNull(openingBalanceType, "openingBalanceType must not be null");
         Objects.requireNonNull(currentBalanceType, "currentBalanceType must not be null");
+        if (registrationType == null) {
+            registrationType = GstRegistrationType.REGULAR;
+        }
     }
 }

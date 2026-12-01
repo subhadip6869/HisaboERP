@@ -10,6 +10,7 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -43,6 +44,9 @@ public class CompanyManagementController {
     @FXML private TableColumn<CompanySummary, String> colState;
     @FXML private TableColumn<CompanySummary, String> colGstin;
 
+    @FXML private Label lblFormTitle;
+    @FXML private Button btnSaveCompany;
+    @FXML private Button btnCancelEdit;
     @FXML private TextField txtCompanyName;
     @FXML private TextField txtStateName;
     @FXML private TextField txtStateCode;
@@ -51,6 +55,7 @@ public class CompanyManagementController {
     @FXML private Label lblCompanyStatus;
 
     private ApplicationContext context;
+    private boolean editingActiveCompany = false;
 
     public void initializeContext(ApplicationContext context) {
         this.context = context;
@@ -60,7 +65,7 @@ public class CompanyManagementController {
                 c.getValue().financialYearStart() == null ? "-" : c.getValue().financialYearStart().format(FY_FMT)));
         colState.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().stateName()));
         colGstin.setCellValueFactory(c -> new SimpleStringProperty(
-                c.getValue().gstin() == null || c.getValue().gstin().isBlank() ? "-" : c.getValue().gstin()));
+                c.getValue().gstin() == null ? "" : c.getValue().gstin().trim()));
 
         dpFyStart.setValue(FinancialYear.current().getStartDate());
         tblCompanies.setRowFactory(tv -> new TableRow<>() {
@@ -164,24 +169,69 @@ public class CompanyManagementController {
     }
 
     @FXML
-    private void onCreateCompany() {
+    private void onEditActiveCompany() {
+        var activeOpt = context.getActiveSession();
+        if (activeOpt.isEmpty()) {
+            lblCompanyStatus.setText("Open a company first to edit its details.");
+            return;
+        }
+        CompanyProfile p = activeOpt.get().getProfile();
+        editingActiveCompany = true;
+        lblFormTitle.setText("Alter Company: " + p.name());
+        btnSaveCompany.setText("Update Company");
+        btnCancelEdit.setVisible(true);
+        btnCancelEdit.setManaged(true);
+
+        txtCompanyName.setText(p.name());
+        txtStateName.setText(p.stateName());
+        txtStateCode.setText(p.stateCode());
+        txtGstin.setText(p.gstin() == null ? "" : p.gstin());
+        dpFyStart.setValue(p.financialYearStart());
+        dpFyStart.setDisable(true);
+    }
+
+    @FXML
+    private void onCancelEdit() {
+        editingActiveCompany = false;
+        lblFormTitle.setText("Create New Company");
+        btnSaveCompany.setText("Create & Seed Company (Ctrl+A)");
+        btnCancelEdit.setVisible(false);
+        btnCancelEdit.setManaged(false);
+        txtCompanyName.clear();
+        txtGstin.clear();
+        dpFyStart.setDisable(false);
+    }
+
+    @FXML
+    private void onSaveCompany() {
         try {
-            LocalDate fyStart = dpFyStart.getValue() != null ? dpFyStart.getValue() : FinancialYear.current().getStartDate();
-            ActiveCompanySession session = context.getCompanyService().createCompany(
-                    txtCompanyName.getText(),
-                    txtStateName.getText(),
-                    txtStateCode.getText(),
-                    txtGstin.getText(),
-                    fyStart
-            );
-            txtCompanyName.clear();
-            txtGstin.clear();
-            onRefreshCompanies();
-            lblCompanyStatus.setText("Created & opened: " + session.getProfile().name()
-                    + " [" + session.getProfile().companyCode() + "]");
+            if (editingActiveCompany) {
+                CompanyProfile updated = context.getCompanyService().updateActiveCompany(
+                        txtCompanyName.getText(),
+                        txtStateName.getText(),
+                        txtStateCode.getText(),
+                        txtGstin.getText()
+                );
+                onCancelEdit();
+                onRefreshCompanies();
+                lblCompanyStatus.setText("Updated company: " + updated.name());
+            } else {
+                LocalDate fyStart = dpFyStart.getValue() != null ? dpFyStart.getValue() : FinancialYear.current().getStartDate();
+                ActiveCompanySession session = context.getCompanyService().createCompany(
+                        txtCompanyName.getText(),
+                        txtStateName.getText(),
+                        txtStateCode.getText(),
+                        txtGstin.getText(),
+                        fyStart
+                );
+                txtCompanyName.clear();
+                txtGstin.clear();
+                onRefreshCompanies();
+                lblCompanyStatus.setText("Created & opened: " + session.getProfile().name()
+                        + " [" + session.getProfile().companyCode() + "]");
+            }
         } catch (Exception ex) {
-            java.util.logging.Logger.getLogger(CompanyManagementController.class.getName())
-                    .log(java.util.logging.Level.SEVERE, "Failed to create company", ex);
+            LOGGER.log(Level.SEVERE, "Failed to save company", ex);
             lblCompanyStatus.setText("Error: " + ex.getMessage());
         }
     }

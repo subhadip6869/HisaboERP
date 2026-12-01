@@ -10,6 +10,7 @@ import app.vercel.originsd.hisaboerp.features.inventory.domain.UnitOfMeasure;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -33,6 +34,9 @@ public class InventoryMasterController {
     @FXML private TableColumn<StockItem, String> colQty;
     @FXML private TableColumn<StockItem, String> colValue;
     @FXML private Label lblStatus;
+    @FXML private Label lblFormTitle;
+    @FXML private Button btnSaveItem;
+    @FXML private Button btnCancelEdit;
 
     @FXML private TextField txtItemName;
     @FXML private ComboBox<UnitOfMeasure> cmbUnit;
@@ -42,6 +46,7 @@ public class InventoryMasterController {
     @FXML private TextField txtOpeningRate;
 
     private ApplicationContext context;
+    private StockItem editingItem;
 
     public void initializeContext(ApplicationContext context) {
         this.context = context;
@@ -80,7 +85,66 @@ public class InventoryMasterController {
     }
 
     @FXML
-    private void onCreateItem() {
+    private void onEditSelected() {
+        StockItem selected = tblItems.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            lblStatus.setText("Select a stock item to edit.");
+            return;
+        }
+        editingItem = selected;
+        lblFormTitle.setText("Alter Stock Item: " + selected.name());
+        btnSaveItem.setText("Update Stock Item");
+        btnCancelEdit.setVisible(true);
+        btnCancelEdit.setManaged(true);
+
+        txtItemName.setText(selected.name());
+        cmbUnit.getItems().stream()
+                .filter(u -> u.id() == selected.unitId())
+                .findFirst()
+                .ifPresent(u -> cmbUnit.setValue(u));
+        txtHsnCode.setText(selected.hsnSacCode() == null ? "" : selected.hsnSacCode());
+        txtGstRate.setText(MoneyUtils.scaleDisplay(selected.gstRate()).toPlainString());
+        txtOpeningQty.setText(MoneyUtils.scaleDisplay(selected.openingQty()).toPlainString());
+        txtOpeningRate.setText(MoneyUtils.scaleDisplay(selected.openingRate()).toPlainString());
+        txtOpeningQty.setDisable(true);
+        txtOpeningRate.setDisable(true);
+    }
+
+    @FXML
+    private void onCancelEdit() {
+        editingItem = null;
+        lblFormTitle.setText("Create Stock Item");
+        btnSaveItem.setText("Save Stock Item");
+        btnCancelEdit.setVisible(false);
+        btnCancelEdit.setManaged(false);
+        txtItemName.clear();
+        txtHsnCode.clear();
+        txtOpeningQty.setText("0");
+        txtOpeningRate.setText("0.00");
+        txtOpeningQty.setDisable(false);
+        txtOpeningRate.setDisable(false);
+    }
+
+    @FXML
+    private void onDeleteSelected() {
+        StockItem selected = tblItems.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            lblStatus.setText("Select a stock item to delete.");
+            return;
+        }
+        context.createInventoryMasterService().ifPresent(service -> {
+            try {
+                service.deleteStockItem(selected.id());
+                onRefresh();
+                lblStatus.setText("Deleted stock item: " + selected.name());
+            } catch (Exception ex) {
+                lblStatus.setText("Error: " + ex.getMessage());
+            }
+        });
+    }
+
+    @FXML
+    private void onSaveItem() {
         Optional<InventoryMasterService> serviceOpt = context.createInventoryMasterService();
         if (serviceOpt.isEmpty()) {
             lblStatus.setText("Open or create a company first (F1 or Alt+F3).");
@@ -92,22 +156,36 @@ public class InventoryMasterController {
             return;
         }
         try {
-            StockItem created = serviceOpt.get().createStockItem(
-                    txtItemName.getText(),
-                    null,
-                    unit.id(),
-                    txtHsnCode.getText(),
-                    GstTaxability.TAXABLE,
-                    MoneyUtils.of(txtGstRate.getText()),
-                    MoneyUtils.of(txtOpeningQty.getText()),
-                    MoneyUtils.of(txtOpeningRate.getText())
-            );
-            txtItemName.clear();
-            txtHsnCode.clear();
-            txtOpeningQty.setText("0");
-            txtOpeningRate.setText("0.00");
-            onRefresh();
-            lblStatus.setText("Created stock item: " + created.name());
+            if (editingItem != null) {
+                StockItem updated = serviceOpt.get().updateStockItem(
+                        editingItem.id(),
+                        txtItemName.getText(),
+                        unit.id(),
+                        txtHsnCode.getText(),
+                        GstTaxability.TAXABLE,
+                        MoneyUtils.of(txtGstRate.getText())
+                );
+                onCancelEdit();
+                onRefresh();
+                lblStatus.setText("Updated stock item: " + updated.name());
+            } else {
+                StockItem created = serviceOpt.get().createStockItem(
+                        txtItemName.getText(),
+                        null,
+                        unit.id(),
+                        txtHsnCode.getText(),
+                        GstTaxability.TAXABLE,
+                        MoneyUtils.of(txtGstRate.getText()),
+                        MoneyUtils.of(txtOpeningQty.getText()),
+                        MoneyUtils.of(txtOpeningRate.getText())
+                );
+                txtItemName.clear();
+                txtHsnCode.clear();
+                txtOpeningQty.setText("0");
+                txtOpeningRate.setText("0.00");
+                onRefresh();
+                lblStatus.setText("Created stock item: " + created.name());
+            }
         } catch (Exception ex) {
             lblStatus.setText("Error: " + ex.getMessage());
         }

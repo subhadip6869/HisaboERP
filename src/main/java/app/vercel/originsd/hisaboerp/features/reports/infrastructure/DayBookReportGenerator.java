@@ -1,6 +1,7 @@
 package app.vercel.originsd.hisaboerp.features.reports.infrastructure;
 
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.features.reports.domain.DrillDownTarget;
 import app.vercel.originsd.hisaboerp.features.reports.domain.FinancialReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportFilter;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportResult;
@@ -48,7 +49,7 @@ public final class DayBookReportGenerator implements FinancialReportGenerator {
                     amt,
                     MoneyUtils.ZERO,
                     v.id(),
-                    "VOUCHER"
+                    DrillDownTarget.VOUCHER
             ));
         }
 

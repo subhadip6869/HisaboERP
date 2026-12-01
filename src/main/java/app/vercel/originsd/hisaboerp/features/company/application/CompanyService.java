@@ -190,6 +190,58 @@ public final class CompanyService {
         return Optional.ofNullable(activeSession);
     }
 
+    public CompanyProfile updateActiveCompany(String name, String stateName, String stateCode, String gstin) {
+        if (activeSession == null) {
+            throw new IllegalStateException("No active company is open to update.");
+        }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Company name must not be blank.");
+        }
+        CompanyProfile current = activeSession.getProfile();
+        CompanyProfile updated = new CompanyProfile(
+                current.id(),
+                current.companyCode(),
+                name.trim(),
+                name.trim(),
+                current.address(),
+                stateName == null || stateName.isBlank() ? current.stateName() : stateName.trim(),
+                stateCode == null || stateCode.isBlank() ? current.stateCode() : stateCode.trim(),
+                current.pincode(),
+                current.phone(),
+                current.email(),
+                gstin,
+                current.pan(),
+                current.financialYearStart(),
+                current.booksBeginningFrom(),
+                current.baseCurrencySymbol(),
+                current.baseCurrencyName(),
+                current.decimalPlaces(),
+                current.enableInventory(),
+                current.enableGst(),
+                current.enableTds(),
+                current.enableCostCentres()
+        );
+        activeSession.getTransactionManager().executeVoidInTransaction(conn -> {
+            companyRepository.update(conn, updated);
+            activeSession.getAuditLogService().record(
+                    conn, "COMPANY", 1L, AuditAction.UPDATE,
+                    "{\"name\":\"" + current.name() + "\"}",
+                    "{\"name\":\"" + updated.name() + "\"}",
+                    "Updated company profile"
+            );
+        });
+        activeSession = new ActiveCompanySession(
+                updated,
+                activeSession.getCompanyDirectory(),
+                activeSession.getDatabaseFile(),
+                activeSession.getConnectionManager(),
+                activeSession.getTransactionManager(),
+                activeSession.getAuditLogService()
+        );
+        eventBus.publish(new ActiveCompanyChangedEvent(updated));
+        return updated;
+    }
+
     public String allocateNextCompanyCode(Path dataRoot) {
         int maxCode = 9999;
         if (Files.isDirectory(dataRoot)) {

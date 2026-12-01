@@ -62,7 +62,7 @@ public class BankingController {
 
         colDate.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().voucherDate().toString()));
         colVchNo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().voucherNumber()));
-        colType.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().voucherType()));
+        colType.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().voucherType().getDisplayName()));
         colBank.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().ledgerName()));
         colSide.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().side().getLabel()));
         colAmount.setCellValueFactory(c -> new SimpleStringProperty(IndianCurrencyFormatter.format(c.getValue().amount())));

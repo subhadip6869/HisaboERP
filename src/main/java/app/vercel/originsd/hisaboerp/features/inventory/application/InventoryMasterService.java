@@ -95,4 +95,60 @@ public final class InventoryMasterService {
             return created;
         });
     }
+
+    public StockItem updateStockItem(
+            long itemId,
+            String name,
+            long unitId,
+            String hsnSacCode,
+            GstTaxability taxability,
+            BigDecimal gstRate
+    ) {
+        StockItem existing = repository.findItemById(itemId)
+                .orElseThrow(() -> new AccountingValidationException("Stock Item not found."));
+        if (name == null || name.isBlank()) {
+            throw new AccountingValidationException("Stock Item name must not be blank.");
+        }
+        String trimmed = name.trim();
+        repository.findItemByName(trimmed).ifPresent(dup -> {
+            if (dup.id() != itemId) {
+                throw new AccountingValidationException("Another Stock Item named '" + trimmed + "' already exists.");
+            }
+        });
+        BigDecimal rate = MoneyUtils.scaleInternal(gstRate);
+        BigDecimal halfRate = MoneyUtils.divide(rate, new BigDecimal("2"));
+
+        return transactionManager.executeInTransaction(conn -> {
+            StockItem updated = new StockItem(
+                    existing.id(), trimmed, existing.alias(), existing.stockGroupId(), existing.stockGroupName(),
+                    unitId, existing.unitSymbol(), hsnSacCode,
+                    taxability == null ? existing.gstTaxability() : taxability,
+                    rate, halfRate, halfRate, rate,
+                    existing.openingQty(), existing.openingRate(), existing.openingValue(),
+                    existing.currentQty(), existing.currentValue(), existing.active()
+            );
+            repository.updateItem(updated);
+            auditLogService.record(
+                    conn, "STOCK_ITEM", itemId, AuditAction.UPDATE,
+                    "{\"name\":\"" + existing.name() + "\"}",
+                    "{\"name\":\"" + updated.name() + "\"}",
+                    "Updated stock item " + updated.name()
+            );
+            return repository.findItemById(itemId).orElse(updated);
+        });
+    }
+
+    public void deleteStockItem(long itemId) {
+        StockItem existing = repository.findItemById(itemId)
+                .orElseThrow(() -> new AccountingValidationException("Stock Item not found."));
+        transactionManager.executeVoidInTransaction(conn -> {
+            repository.softDeleteItem(itemId);
+            auditLogService.record(
+                    conn, "STOCK_ITEM", itemId, AuditAction.DELETE,
+                    "{\"name\":\"" + existing.name() + "\"}",
+                    null,
+                    "Soft-deleted stock item " + existing.name()
+            );
+        });
+    }
 }

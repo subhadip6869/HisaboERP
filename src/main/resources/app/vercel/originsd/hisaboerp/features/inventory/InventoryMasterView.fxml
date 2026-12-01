@@ -35,6 +35,8 @@
             <HBox alignment="CENTER_LEFT" spacing="8">
                 <Label text="Stock Items &amp; HSN/SAC Catalog" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
                 <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Edit Selected" styleClass="top-icon-btn" onAction="#onEditSelected"/>
+                <Button text="Delete" styleClass="top-icon-btn" onAction="#onDeleteSelected"/>
                 <Button text="Refresh" styleClass="top-icon-btn" onAction="#onRefresh"/>
             </HBox>
             <TableView fx:id="tblItems" minHeight="260" prefHeight="340" VBox.vgrow="ALWAYS">
@@ -50,9 +52,9 @@
             <Label fx:id="lblStatus" text="" styleClass="secondary-text"/>
         </VBox>
 
-        <!-- Right: Create Stock Item -->
+        <!-- Right: Create / Alter Stock Item -->
         <VBox GridPane.columnIndex="1" styleClass="surface-card" spacing="10">
-            <Label text="Create Stock Item" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+            <Label fx:id="lblFormTitle" text="Create Stock Item" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
             <Separator/>
             <GridPane hgap="10" vgap="8">
                 <columnConstraints>
@@ -78,8 +80,9 @@
                 <Label text="Opening Rate" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
                 <TextField fx:id="txtOpeningRate" text="0.00" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
             </GridPane>
-            <HBox alignment="CENTER_RIGHT">
-                <Button text="Save Stock Item" styleClass="brand-primary-btn" onAction="#onCreateItem"/>
+            <HBox alignment="CENTER_RIGHT" spacing="8">
+                <Button fx:id="btnCancelEdit" text="Cancel Edit" styleClass="top-icon-btn" onAction="#onCancelEdit" visible="false" managed="false"/>
+                <Button fx:id="btnSaveItem" text="Save Stock Item" styleClass="brand-primary-btn" onAction="#onSaveItem"/>
             </HBox>
         </VBox>
     </GridPane>

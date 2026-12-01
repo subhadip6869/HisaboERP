@@ -10,6 +10,7 @@ import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -33,6 +34,9 @@ public class AccountsMasterController {
     @FXML private TableColumn<Ledger, String> colBalance;
     @FXML private TableColumn<Ledger, String> colGstin;
     @FXML private Label lblStatus;
+    @FXML private Label lblFormTitle;
+    @FXML private Button btnSaveLedger;
+    @FXML private Button btnCancelEdit;
 
     @FXML private TextField txtLedgerName;
     @FXML private ComboBox<AccountGroup> cmbGroup;
@@ -42,6 +46,7 @@ public class AccountsMasterController {
     @FXML private TextField txtStateCode;
 
     private ApplicationContext context;
+    private Ledger editingLedger;
 
     public void initializeContext(ApplicationContext context) {
         this.context = context;
@@ -50,7 +55,8 @@ public class AccountsMasterController {
         colBalance.setCellValueFactory(c -> new SimpleStringProperty(
                 IndianCurrencyFormatter.formatWithDrCr(c.getValue().currentBalance(), c.getValue().currentBalanceType())));
         colBalance.getStyleClass().add("money-cell");
-        colGstin.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().gstin() == null ? "-" : c.getValue().gstin()));
+        colGstin.setCellValueFactory(c -> new SimpleStringProperty(
+                c.getValue().gstin() == null ? "" : c.getValue().gstin().trim()));
 
         cmbDrCr.setItems(FXCollections.observableArrayList(DrCr.DR, DrCr.CR));
         cmbDrCr.getSelectionModel().select(DrCr.DR);
@@ -101,7 +107,65 @@ public class AccountsMasterController {
     }
 
     @FXML
-    private void onCreateLedger() {
+    private void onEditSelected() {
+        Ledger selected = tblLedgers.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            lblStatus.setText("Select a ledger to edit.");
+            return;
+        }
+        editingLedger = selected;
+        lblFormTitle.setText("Alter Ledger: " + selected.name());
+        btnSaveLedger.setText("Update Ledger");
+        btnCancelEdit.setVisible(true);
+        btnCancelEdit.setManaged(true);
+
+        txtLedgerName.setText(selected.name());
+        cmbGroup.getItems().stream()
+                .filter(g -> g.id() == selected.groupId())
+                .findFirst()
+                .ifPresent(g -> cmbGroup.setValue(g));
+        txtOpeningBalance.setText(MoneyUtils.scaleDisplay(selected.openingBalance()).toPlainString());
+        txtOpeningBalance.setDisable(true);
+        cmbDrCr.setValue(selected.openingBalanceType());
+        cmbDrCr.setDisable(true);
+        txtGstin.setText(selected.gstin() == null ? "" : selected.gstin());
+        txtStateCode.setText(selected.stateCode() == null ? "19" : selected.stateCode());
+    }
+
+    @FXML
+    private void onCancelEdit() {
+        editingLedger = null;
+        lblFormTitle.setText("Create Ledger (Alt+C)");
+        btnSaveLedger.setText("Save Ledger (Ctrl+A)");
+        btnCancelEdit.setVisible(false);
+        btnCancelEdit.setManaged(false);
+        txtLedgerName.clear();
+        txtOpeningBalance.setText("0.00");
+        txtOpeningBalance.setDisable(false);
+        cmbDrCr.setDisable(false);
+        txtGstin.clear();
+    }
+
+    @FXML
+    private void onDeleteSelected() {
+        Ledger selected = tblLedgers.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            lblStatus.setText("Select a ledger to delete.");
+            return;
+        }
+        context.createAccountMasterService().ifPresent(service -> {
+            try {
+                service.deleteLedger(selected.id());
+                onRefresh();
+                lblStatus.setText("Deleted ledger: " + selected.name());
+            } catch (Exception ex) {
+                lblStatus.setText("Error: " + ex.getMessage());
+            }
+        });
+    }
+
+    @FXML
+    private void onSaveLedger() {
         Optional<AccountMasterService> serviceOpt = context.createAccountMasterService();
         if (serviceOpt.isEmpty()) {
             lblStatus.setText("Open or create a company first (F1 or Alt+F3).");
@@ -113,20 +177,33 @@ public class AccountsMasterController {
             return;
         }
         try {
-            BigDecimal opening = MoneyUtils.of(txtOpeningBalance.getText());
-            Ledger created = serviceOpt.get().createLedger(
-                    txtLedgerName.getText(),
-                    group.id(),
-                    opening,
-                    cmbDrCr.getValue(),
-                    txtGstin.getText(),
-                    txtStateCode.getText()
-            );
-            txtLedgerName.clear();
-            txtOpeningBalance.setText("0.00");
-            txtGstin.clear();
-            onRefresh();
-            lblStatus.setText("Created ledger: " + created.name());
+            if (editingLedger != null) {
+                Ledger updated = serviceOpt.get().updateLedger(
+                        editingLedger.id(),
+                        txtLedgerName.getText(),
+                        group.id(),
+                        txtGstin.getText(),
+                        txtStateCode.getText()
+                );
+                onCancelEdit();
+                onRefresh();
+                lblStatus.setText("Updated ledger: " + updated.name());
+            } else {
+                BigDecimal opening = MoneyUtils.of(txtOpeningBalance.getText());
+                Ledger created = serviceOpt.get().createLedger(
+                        txtLedgerName.getText(),
+                        group.id(),
+                        opening,
+                        cmbDrCr.getValue(),
+                        txtGstin.getText(),
+                        txtStateCode.getText()
+                );
+                txtLedgerName.clear();
+                txtOpeningBalance.setText("0.00");
+                txtGstin.clear();
+                onRefresh();
+                lblStatus.setText("Created ledger: " + created.name());
+            }
         } catch (Exception ex) {
             lblStatus.setText("Error: " + ex.getMessage());
         }

@@ -6,6 +6,7 @@ import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.LedgerCommandRepository;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.LedgerQueryRepository;
+import app.vercel.originsd.hisaboerp.features.statutory.domain.GstRegistrationType;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -111,7 +112,7 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                 ps.setString(8, ledger.gstin());
                 ps.setString(9, ledger.stateCode());
                 ps.setString(10, ledger.pan());
-                ps.setString(11, ledger.registrationType());
+                ps.setString(11, ledger.registrationType().name());
                 ps.setString(12, MoneyUtils.toDbString(ledger.creditLimit()));
                 ps.setInt(13, ledger.creditDays());
                 ps.setString(14, ledger.bankAccountNo());
@@ -144,7 +145,7 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                 ps.setString(4, ledger.gstin());
                 ps.setString(5, ledger.stateCode());
                 ps.setString(6, ledger.pan());
-                ps.setString(7, ledger.registrationType());
+                ps.setString(7, ledger.registrationType().name());
                 ps.setString(8, MoneyUtils.toDbString(ledger.creditLimit()));
                 ps.setInt(9, ledger.creditDays());
                 ps.setString(10, ledger.bankAccountNo());
@@ -210,7 +211,7 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                 rs.getString("gstin"),
                 rs.getString("state_code"),
                 rs.getString("pan"),
-                rs.getString("registration_type"),
+                GstRegistrationType.fromString(rs.getString("registration_type")),
                 MoneyUtils.of(rs.getString("credit_limit")),
                 rs.getInt("credit_days"),
                 rs.getString("bank_account_no"),

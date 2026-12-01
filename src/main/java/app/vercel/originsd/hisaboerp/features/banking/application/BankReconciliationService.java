@@ -5,6 +5,7 @@ import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.audit.AuditAction;
 import app.vercel.originsd.hisaboerp.core.audit.AuditLogService;
 import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
+import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 
 import java.math.BigDecimal;
 import java.sql.PreparedStatement;
@@ -24,7 +25,7 @@ public final class BankReconciliationService {
             long voucherId,
             LocalDate voucherDate,
             String voucherNumber,
-            String voucherType,
+            VoucherParentType voucherType,
             String ledgerName,
             DrCr side,
             BigDecimal amount,
@@ -70,7 +71,7 @@ public final class BankReconciliationService {
                                 rs.getLong("voucher_id"),
                                 LocalDate.parse(rs.getString("voucher_date")),
                                 rs.getString("voucher_number"),
-                                rs.getString("voucher_type_code"),
+                                VoucherParentType.valueOf(rs.getString("voucher_type_code")),
                                 rs.getString("ledger_name"),
                                 DrCr.valueOf(rs.getString("entry_type")),
                                 MoneyUtils.of(rs.getString("amount")),

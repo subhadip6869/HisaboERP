@@ -227,6 +227,40 @@ public final class SqliteStockItemRepository implements StockItemRepository {
     }
 
     @Override
+    public void updateItem(StockItem item) {
+        String sql = """
+                UPDATE stock_items SET name = ?, unit_id = ?, hsn_sac_code = ?, gst_taxability = ?,
+                       gst_rate = ?, cgst_rate = ?, sgst_rate = ?, igst_rate = ?, updated_at = datetime('now')
+                WHERE id = ?
+                """;
+        transactionManager.executeVoidInTransaction(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, item.name().trim());
+                ps.setLong(2, item.unitId());
+                ps.setString(3, item.hsnSacCode());
+                ps.setString(4, item.gstTaxability().name());
+                ps.setString(5, MoneyUtils.toDbString(item.gstRate()));
+                ps.setString(6, MoneyUtils.toDbString(item.cgstRate()));
+                ps.setString(7, MoneyUtils.toDbString(item.sgstRate()));
+                ps.setString(8, MoneyUtils.toDbString(item.igstRate()));
+                ps.setLong(9, item.id());
+                ps.executeUpdate();
+            }
+        });
+    }
+
+    @Override
+    public void softDeleteItem(long stockItemId) {
+        String sql = "UPDATE stock_items SET is_active = 0, updated_at = datetime('now') WHERE id = ?";
+        transactionManager.executeVoidInTransaction(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setLong(1, stockItemId);
+                ps.executeUpdate();
+            }
+        });
+    }
+
+    @Override
     public void updateStockBalance(Connection conn, long stockItemId, BigDecimal newQty, BigDecimal newValue) throws SQLException {
         String sql = "UPDATE stock_items SET current_qty = ?, current_value = ?, updated_at = datetime('now') WHERE id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
