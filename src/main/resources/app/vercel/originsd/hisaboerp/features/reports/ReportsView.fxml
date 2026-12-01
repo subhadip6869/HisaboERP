@@ -22,7 +22,7 @@
         <HBox alignment="CENTER_LEFT" spacing="8">
             <Label text="Report:" style="-fx-font-weight: bold;"/>
             <ComboBox fx:id="cmbReportType" prefWidth="200"/>
-            <Label text="Ledger:"/>
+            <Label fx:id="lblLedgerFilter" text="Ledger:"/>
             <ComboBox fx:id="cmbLedger" prefWidth="180"/>
             <Label text="From:"/>
             <DatePicker fx:id="dpFrom" prefWidth="125"/>

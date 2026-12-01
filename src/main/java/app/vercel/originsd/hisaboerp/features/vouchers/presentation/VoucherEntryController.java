@@ -7,14 +7,21 @@ import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 import app.vercel.originsd.hisaboerp.features.accounts.presentation.QuickLedgerModal;
+import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItem;
+import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalculator;
+import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalculator.GstSplit;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.VoucherService;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.Voucher;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherEntry;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherInventoryEntry;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherInventoryEntry.MovementType;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherStatus;
+import app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.ContraVoucherStrategy;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -23,6 +30,7 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.HBox;
 import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
@@ -32,16 +40,25 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Controller for double-entry Voucher Entry (F4-F9, Ctrl+F8, Ctrl+F9, Alt+F7)
- * with Ctrl+A Save, Alt+X Cancel, Alt+2 Duplicate, and Alt+C Quick Ledger creation.
+ * Context-aware controller for Voucher Entry (F4-F9, Ctrl+F8, Ctrl+F9, Alt+F7).
+ * Adapts available ledgers, Dr/Cr defaults, GST Place-of-Supply, and Inventory/GST helper
+ * to match the active voucher type.
  */
 public class VoucherEntryController {
 
     @FXML private Label lblVoucherHeader;
     @FXML private Label lblVoucherBadge;
+    @FXML private Label lblVoucherHint;
     @FXML private DatePicker dpVoucherDate;
     @FXML private TextField txtRefNo;
+    @FXML private Label lblPosState;
     @FXML private TextField txtPosStateCode;
+
+    @FXML private HBox inventoryGstBar;
+    @FXML private ComboBox<StockItem> cmbStockItem;
+    @FXML private TextField txtItemQty;
+    @FXML private TextField txtItemRate;
+    @FXML private Button btnAddStockItem;
 
     @FXML private ComboBox<DrCr> cmbDrCr;
     @FXML private ComboBox<Ledger> cmbLedger;
@@ -56,6 +73,7 @@ public class VoucherEntryController {
     @FXML private Label lblTotalDebit;
     @FXML private Label lblTotalCredit;
     @FXML private Label lblDiff;
+    @FXML private Label lblInvCount;
     @FXML private TextField txtNarration;
     @FXML private Label lblStatus;
 
@@ -67,13 +85,12 @@ public class VoucherEntryController {
     @FXML private TableColumn<Voucher, String> colVchStatus;
 
     private final ObservableList<VoucherEntry> draftLines = FXCollections.observableArrayList();
+    private final List<VoucherInventoryEntry> draftInventoryLines = new ArrayList<>();
     private ApplicationContext context;
     private VoucherParentType currentVoucherType = VoucherParentType.PAYMENT;
 
     public void initializeContext(ApplicationContext context, VoucherParentType initialType) {
         this.context = context;
-        setVoucherType(initialType != null ? initialType : VoucherParentType.PAYMENT);
-
         dpVoucherDate.setValue(LocalDate.now());
         context.getActiveSession().ifPresent(s -> txtPosStateCode.setText(s.getProfile().stateCode()));
 
@@ -82,11 +99,17 @@ public class VoucherEntryController {
             @Override public String toString(DrCr d) { return d == null ? "" : d.getLabel(); }
             @Override public DrCr fromString(String s) { return null; }
         });
-        cmbDrCr.setValue(DrCr.DR);
 
         cmbLedger.setConverter(new StringConverter<>() {
             @Override public String toString(Ledger l) { return l == null ? "" : l.name() + " (" + l.groupName() + ")"; }
             @Override public Ledger fromString(String s) { return null; }
+        });
+
+        cmbStockItem.setConverter(new StringConverter<>() {
+            @Override public String toString(StockItem i) {
+                return i == null ? "" : i.name() + " [GST " + MoneyUtils.scaleDisplay(i.gstRate()) + "%]";
+            }
+            @Override public StockItem fromString(String s) { return null; }
         });
 
         colDrCr.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().entryType().getLabel()));
@@ -119,23 +142,87 @@ public class VoucherEntryController {
             }
         });
 
-        refreshMastersAndRecent();
+        setVoucherType(initialType != null ? initialType : VoucherParentType.PAYMENT);
     }
 
     public void setVoucherType(VoucherParentType type) {
-        if (type != null) {
-            this.currentVoucherType = type;
-            lblVoucherHeader.setText(type.getDisplayName() + " Voucher");
-            lblVoucherBadge.setText(type.getShortcut());
+        if (type == null) return;
+        this.currentVoucherType = type;
+        lblVoucherHeader.setText(type.getDisplayName() + " Voucher");
+        lblVoucherBadge.setText(type.getShortcut());
+
+        boolean isGstVoucher = type == VoucherParentType.SALES || type == VoucherParentType.PURCHASE
+                || type == VoucherParentType.CREDIT_NOTE || type == VoucherParentType.DEBIT_NOTE;
+        boolean showInventory = isGstVoucher || type == VoucherParentType.STOCK_JOURNAL;
+
+        lblPosState.setVisible(isGstVoucher);
+        lblPosState.setManaged(isGstVoucher);
+        txtPosStateCode.setVisible(isGstVoucher);
+        txtPosStateCode.setManaged(isGstVoucher);
+
+        inventoryGstBar.setVisible(showInventory);
+        inventoryGstBar.setManaged(showInventory);
+        btnAddStockItem.setText(type == VoucherParentType.STOCK_JOURNAL ? "Add Stock Movement" : "Add Item + GST");
+
+        switch (type) {
+            case CONTRA -> {
+                lblVoucherHint.setText("Cash / Bank transfers only");
+                txtRefNo.setPromptText("Cheque / Cash / UTR Ref");
+                cmbDrCr.setValue(DrCr.CR);
+            }
+            case PAYMENT -> {
+                lblVoucherHint.setText("Money paid via Cash or Bank");
+                txtRefNo.setPromptText("Cheque / UTR / UPI Ref");
+                cmbDrCr.setValue(DrCr.DR);
+            }
+            case RECEIPT -> {
+                lblVoucherHint.setText("Money received into Cash or Bank");
+                txtRefNo.setPromptText("Cheque / UTR / UPI Ref");
+                cmbDrCr.setValue(DrCr.CR);
+            }
+            case JOURNAL -> {
+                lblVoucherHint.setText("Adjustment & non-cash entries");
+                txtRefNo.setPromptText("Memo / Adjustment Ref");
+                cmbDrCr.setValue(DrCr.DR);
+            }
+            case SALES, DEBIT_NOTE -> {
+                lblVoucherHint.setText("GST Outward Supply");
+                txtRefNo.setPromptText("PO / Dispatch / Original Inv #");
+                cmbDrCr.setValue(DrCr.DR);
+            }
+            case PURCHASE, CREDIT_NOTE -> {
+                lblVoucherHint.setText("GST Inward / Return");
+                txtRefNo.setPromptText("Supplier Invoice #");
+                cmbDrCr.setValue(DrCr.CR);
+            }
+            case STOCK_JOURNAL -> {
+                lblVoucherHint.setText("Inventory In/Out movement");
+                txtRefNo.setPromptText("Transfer / Batch Ref");
+                cmbDrCr.setValue(DrCr.DR);
+            }
         }
+
+        refreshMastersAndRecent();
     }
 
     private void refreshMastersAndRecent() {
         context.createAccountMasterService().ifPresent(acctService -> {
             List<Ledger> ledgers = acctService.listActiveLedgers();
+            if (currentVoucherType == VoucherParentType.CONTRA) {
+                ledgers = ledgers.stream()
+                        .filter(l -> ContraVoucherStrategy.CASH_BANK_GROUPS.contains(l.groupName()))
+                        .toList();
+            }
             cmbLedger.setItems(FXCollections.observableArrayList(ledgers));
-            if (!ledgers.isEmpty() && cmbLedger.getSelectionModel().isEmpty()) {
+            if (!ledgers.isEmpty()) {
                 cmbLedger.getSelectionModel().selectFirst();
+            }
+        });
+        context.createInventoryMasterService().ifPresent(invService -> {
+            List<StockItem> items = invService.listActiveItems();
+            cmbStockItem.setItems(FXCollections.observableArrayList(items));
+            if (!items.isEmpty()) {
+                cmbStockItem.getSelectionModel().selectFirst();
             }
         });
         context.createVoucherService().ifPresent(vchService ->
@@ -159,6 +246,50 @@ public class VoucherEntryController {
     }
 
     @FXML
+    private void onAddInventoryLine() {
+        StockItem item = cmbStockItem.getValue();
+        if (item == null) {
+            lblStatus.setText("Select a Stock Item first.");
+            return;
+        }
+        try {
+            BigDecimal qty = MoneyUtils.of(txtItemQty.getText());
+            BigDecimal rate = MoneyUtils.of(txtItemRate.getText());
+            if (!MoneyUtils.isPositive(qty) || !MoneyUtils.isPositive(rate)) {
+                lblStatus.setText("Enter positive Qty and Rate.");
+                return;
+            }
+            BigDecimal taxable = MoneyUtils.multiply(qty, rate);
+            String companyState = context.getActiveSession().map(s -> s.getProfile().stateCode()).orElse("19");
+            GstSplit split = GstTaxCalculator.calculate(taxable, item.gstRate(), companyState, txtPosStateCode.getText());
+            MovementType movement = (currentVoucherType == VoucherParentType.PURCHASE
+                    || currentVoucherType == VoucherParentType.CREDIT_NOTE)
+                    ? MovementType.IN : MovementType.OUT;
+
+            draftInventoryLines.add(new VoucherInventoryEntry(
+                    0L, draftInventoryLines.size() + 1, item.id(), item.name(), null,
+                    movement, qty, rate, MoneyUtils.ZERO, taxable, item.hsnSacCode(),
+                    item.gstRate(), split.cgstAmount(), split.sgstAmount(), split.igstAmount()
+            ));
+
+            lblInvCount.setText("Items: " + draftInventoryLines.size());
+            txtItemQty.clear();
+            txtItemRate.clear();
+            txtAmount.setText(MoneyUtils.scaleDisplay(split.invoiceTotal()).toPlainString());
+            lblStatus.setText(String.format("Added %s | Taxable: ₹ %s | %s | Total: ₹ %s",
+                    item.name(),
+                    IndianCurrencyFormatter.format(split.taxableValue()),
+                    split.intraState()
+                            ? "CGST ₹ " + IndianCurrencyFormatter.format(split.cgstAmount())
+                            + " + SGST ₹ " + IndianCurrencyFormatter.format(split.sgstAmount())
+                            : "IGST ₹ " + IndianCurrencyFormatter.format(split.igstAmount()),
+                    IndianCurrencyFormatter.format(split.invoiceTotal())));
+        } catch (Exception ex) {
+            lblStatus.setText("Invalid item qty/rate: " + ex.getMessage());
+        }
+    }
+
+    @FXML
     private void onAddLine() {
         Ledger ledger = cmbLedger.getValue();
         if (ledger == null) {
@@ -172,16 +303,8 @@ public class VoucherEntryController {
                 return;
             }
             VoucherEntry entry = new VoucherEntry(
-                    0L,
-                    draftLines.size() + 1,
-                    ledger.id(),
-                    ledger.name(),
-                    cmbDrCr.getValue(),
-                    amount,
-                    null,
-                    null,
-                    null,
-                    null
+                    0L, draftLines.size() + 1, ledger.id(), ledger.name(),
+                    cmbDrCr.getValue(), amount, null, null, null, null
             );
             draftLines.add(entry);
             txtAmount.clear();
@@ -205,6 +328,8 @@ public class VoucherEntryController {
     @FXML
     private void onClearForm() {
         draftLines.clear();
+        draftInventoryLines.clear();
+        lblInvCount.setText("");
         txtRefNo.clear();
         txtNarration.clear();
         txtAmount.clear();
@@ -221,23 +346,12 @@ public class VoucherEntryController {
         }
         try {
             Voucher draft = new Voucher(
-                    0L,
-                    null,
-                    0L,
-                    currentVoucherType,
+                    0L, null, 0L, currentVoucherType,
                     dpVoucherDate.getValue() != null ? dpVoucherDate.getValue() : LocalDate.now(),
                     dpVoucherDate.getValue() != null ? dpVoucherDate.getValue() : LocalDate.now(),
-                    txtRefNo.getText(),
-                    null,
-                    null,
-                    null,
-                    txtNarration.getText(),
-                    MoneyUtils.ZERO,
-                    VoucherStatus.POSTED,
-                    false,
-                    txtPosStateCode.getText(),
-                    new ArrayList<>(draftLines),
-                    List.of()
+                    txtRefNo.getText(), null, null, null, txtNarration.getText(),
+                    MoneyUtils.ZERO, VoucherStatus.POSTED, false, txtPosStateCode.getText(),
+                    new ArrayList<>(draftLines), new ArrayList<>(draftInventoryLines)
             );
             Voucher saved = serviceOpt.get().postVoucher(draft);
             onClearForm();

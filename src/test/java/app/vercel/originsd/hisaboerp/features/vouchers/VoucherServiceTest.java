@@ -75,7 +75,7 @@ class VoucherServiceTest {
                 ledgerRepo,
                 ledgerRepo,
                 new SqliteStockItemRepository(session.getTransactionManager()),
-                VoucherService.defaultStrategyRegistry(),
+                VoucherService.defaultStrategyRegistry(ledgerRepo),
                 session.getTransactionManager(),
                 session.getAuditLogService()
         );
@@ -122,6 +122,22 @@ class VoucherServiceTest {
         assertThat(cancelled.status()).isEqualTo(VoucherStatus.CANCELLED);
         assertThat(cancelled.voucherNumber()).isEqualTo("1");
         assertThat(ledgerRepo.findById(rent.id()).orElseThrow().currentBalance()).isEqualByComparingTo("5000.0000");
+
+        // 5. Contra rejects non-Cash/Bank ledgers
+        Voucher invalidContra = new Voucher(
+                0L, null, 0L, VoucherParentType.CONTRA,
+                LocalDate.of(2026, 4, 6), LocalDate.of(2026, 4, 6),
+                null, null, null, null, "Invalid Contra",
+                MoneyUtils.ZERO, VoucherStatus.POSTED, false, "19",
+                List.of(
+                        new VoucherEntry(0L, 1, rent.id(), rent.name(), DrCr.DR, new BigDecimal("1000"), null, null, null, null),
+                        new VoucherEntry(0L, 2, cash.id(), cash.name(), DrCr.CR, new BigDecimal("1000"), null, null, null, null)
+                ),
+                List.of()
+        );
+        assertThatThrownBy(() -> voucherService.postVoucher(invalidContra))
+                .isInstanceOf(AccountingValidationException.class)
+                .hasMessageContaining("Contra voucher only allows Cash or Bank ledgers");
 
         companyService.shutActiveCompany();
     }

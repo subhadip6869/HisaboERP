@@ -12,6 +12,7 @@ import app.vercel.originsd.hisaboerp.core.theme.Theme;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 import app.vercel.originsd.hisaboerp.features.accounts.presentation.AccountsMasterController;
 import app.vercel.originsd.hisaboerp.features.accounts.presentation.QuickLedgerModal;
+import app.vercel.originsd.hisaboerp.features.banking.presentation.BankingController;
 import app.vercel.originsd.hisaboerp.features.company.domain.ActiveCompanyChangedEvent;
 import app.vercel.originsd.hisaboerp.features.company.domain.CompanyProfile;
 import app.vercel.originsd.hisaboerp.features.company.presentation.CompanyManagementController;
@@ -441,21 +442,26 @@ public class MainShellController {
 
     @FXML private void onGstClick() {
         setActiveNavButton(navGst);
-        openReportsTab(ReportType.GSTR_1);
+        openReportsTab("GST Returns", ReportType.GSTR_1);
     }
 
     @FXML private void onReportsClick() {
         setActiveNavButton(navReports);
-        openReportsTab(ReportType.TRIAL_BALANCE);
+        openReportsTab("Financial Reports", ReportType.TRIAL_BALANCE);
     }
 
-    private void openReportsTab(ReportType reportType) {
-        openFxmlTab("Financial Reports",
+    private void openReportsTab(String tabTitle, ReportType reportType) {
+        openFxmlTab(tabTitle,
                 "/app/vercel/originsd/hisaboerp/features/reports/ReportsView.fxml",
                 (ReportsController c) -> c.initializeContext(context, reportType));
     }
 
-    @FXML private void onBankingClick() { setActiveNavButton(navBanking); openReportsTab(ReportType.DAY_BOOK); }
+    @FXML private void onBankingClick() {
+        setActiveNavButton(navBanking);
+        openFxmlTab("Banking & BRS",
+                "/app/vercel/originsd/hisaboerp/features/banking/BankingView.fxml",
+                (BankingController c) -> c.initializeContext(context));
+    }
 
     @FXML private void onSelectCompanyAction() { onCompanyInfoAction(); }
     @FXML private void onShutCompanyAction() { context.getCompanyService().shutActiveCompany(); }
@@ -473,15 +479,10 @@ public class MainShellController {
         if (navButton != null) {
             setActiveNavButton(navButton);
         }
-        openFxmlTab("Voucher Entry",
+        String tabTitle = type.getDisplayName() + " (" + type.getShortcut() + ")";
+        openFxmlTab(tabTitle,
                 "/app/vercel/originsd/hisaboerp/features/vouchers/VoucherEntryView.fxml",
                 (VoucherEntryController c) -> c.initializeContext(context, type));
-        // Ensure if tab was already open, switch its voucher type
-        for (Tab tab : workspaceTabPane.getTabs()) {
-            if ("Voucher Entry".equals(tab.getText()) && tab.getUserData() instanceof VoucherEntryController c) {
-                c.setVoucherType(type);
-            }
-        }
     }
 
     @FXML private void onContraVoucherAction() { openVoucherTab(VoucherParentType.CONTRA, navContra); }
@@ -496,7 +497,7 @@ public class MainShellController {
 
     @FXML private void onFeaturesAction() { openPlaceholderTab("Company Features (F11)", "Accounting, Inventory, and Statutory GST configuration."); }
     @FXML private void onConfigureAction() { openPlaceholderTab("Settings (F12)", "Data directory, keyboard, and display preferences."); }
-    @FXML private void onPrintAction() { openReportsTab(ReportType.TRIAL_BALANCE); }
+    @FXML private void onPrintAction() { openReportsTab("Financial Reports", ReportType.TRIAL_BALANCE); }
     @FXML private void onExportAction() { onImportAction(); }
     @FXML private void onImportAction() {
         setActiveNavButton(navDataExchange);

@@ -81,7 +81,7 @@ class XmlAndReportExportTest {
         VoucherService vchService = new VoucherService(
                 vchRepo, vchRepo, ledgerRepo, ledgerRepo,
                 new SqliteStockItemRepository(sourceSession.getTransactionManager()),
-                VoucherService.defaultStrategyRegistry(),
+                VoucherService.defaultStrategyRegistry(ledgerRepo),
                 sourceSession.getTransactionManager(),
                 sourceSession.getAuditLogService()
         );
@@ -142,7 +142,7 @@ class XmlAndReportExportTest {
         VoucherService targetVch = new VoucherService(
                 targetVchRepo, targetVchRepo, targetLedgerRepo, targetLedgerRepo,
                 new SqliteStockItemRepository(targetSession.getTransactionManager()),
-                VoucherService.defaultStrategyRegistry(),
+                VoucherService.defaultStrategyRegistry(targetLedgerRepo),
                 targetSession.getTransactionManager(),
                 targetSession.getAuditLogService()
         );

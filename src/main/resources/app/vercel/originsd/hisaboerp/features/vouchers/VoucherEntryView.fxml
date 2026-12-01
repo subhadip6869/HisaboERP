@@ -36,6 +36,7 @@
             <HBox alignment="CENTER_LEFT" spacing="10">
                 <Label fx:id="lblVoucherHeader" text="Payment Voucher" style="-fx-font-weight: bold; -fx-font-size: 15px;"/>
                 <Label fx:id="lblVoucherBadge" text="F5" styleClass="shortcut-pill"/>
+                <Label fx:id="lblVoucherHint" text="" styleClass="secondary-text" style="-fx-font-size: 11.5px;"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Label text="Date:"/>
                 <DatePicker fx:id="dpVoucherDate" prefWidth="135"/>
@@ -43,16 +44,26 @@
 
             <HBox alignment="CENTER_LEFT" spacing="10">
                 <Label text="Ref No:"/>
-                <TextField fx:id="txtRefNo" promptText="Invoice / Ref #" prefWidth="140"/>
-                <Label text="Place of Supply (State Code):"/>
-                <TextField fx:id="txtPosStateCode" text="19" prefWidth="60"/>
+                <TextField fx:id="txtRefNo" promptText="Cheque / UTR / Invoice #" prefWidth="170"/>
+                <Label fx:id="lblPosState" text="Place of Supply (State):"/>
+                <TextField fx:id="txtPosStateCode" text="19" prefWidth="55"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Button text="Quick Ledger (Alt+C)" styleClass="top-icon-btn" onAction="#onQuickCreateLedger" focusTraversable="false"/>
             </HBox>
 
+            <!-- Contextual Inventory & GST Auto-Split Bar (Sales / Purchase / Notes / Stock Journal) -->
+            <HBox fx:id="inventoryGstBar" alignment="CENTER_LEFT" spacing="8" visible="false" managed="false"
+                  style="-fx-background-color: #EEF2F6; -fx-padding: 6 8; -fx-background-radius: 4;">
+                <Label text="Item:" style="-fx-font-weight: bold;"/>
+                <ComboBox fx:id="cmbStockItem" HBox.hgrow="ALWAYS" maxWidth="Infinity" promptText="Select Stock Item..."/>
+                <TextField fx:id="txtItemQty" promptText="Qty" prefWidth="65"/>
+                <TextField fx:id="txtItemRate" promptText="Rate" prefWidth="85"/>
+                <Button fx:id="btnAddStockItem" text="Add Item + GST" styleClass="top-icon-btn" onAction="#onAddInventoryLine"/>
+            </HBox>
+
             <Separator/>
 
-            <!-- Add Line Strip -->
+            <!-- Add Accounting Line Strip -->
             <HBox alignment="CENTER_LEFT" spacing="8">
                 <ComboBox fx:id="cmbDrCr" minWidth="95" prefWidth="95"/>
                 <ComboBox fx:id="cmbLedger" HBox.hgrow="ALWAYS" maxWidth="Infinity" promptText="Select Ledger..."/>
@@ -62,7 +73,7 @@
             </HBox>
 
             <!-- Dr/Cr Lines Table -->
-            <TableView fx:id="tblLines" minHeight="200" prefHeight="240" VBox.vgrow="ALWAYS">
+            <TableView fx:id="tblLines" minHeight="190" prefHeight="230" VBox.vgrow="ALWAYS">
                 <columns>
                     <TableColumn fx:id="colDrCr" text="Dr/Cr" prefWidth="65"/>
                     <TableColumn fx:id="colLedger" text="Particulars (Ledger)" prefWidth="280"/>
@@ -76,6 +87,8 @@
                 <Label fx:id="lblTotalDebit" text="Total Dr: ₹ 0.00" styleClass="debit-text"/>
                 <Label fx:id="lblTotalCredit" text="Total Cr: ₹ 0.00" styleClass="credit-text"/>
                 <Label fx:id="lblDiff" text="Diff: ₹ 0.00" styleClass="secondary-text"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblInvCount" text="" styleClass="secondary-text"/>
             </HBox>
 
             <HBox alignment="CENTER_LEFT" spacing="8">

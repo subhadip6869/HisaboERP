@@ -10,6 +10,7 @@ import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMaster
 import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.DefaultCompanySeeder;
 import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.SqliteAccountGroupRepository;
 import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.SqliteLedgerRepository;
+import app.vercel.originsd.hisaboerp.features.banking.application.BankReconciliationService;
 import app.vercel.originsd.hisaboerp.features.company.application.ActiveCompanySession;
 import app.vercel.originsd.hisaboerp.features.company.application.CompanyBackupService;
 import app.vercel.originsd.hisaboerp.features.company.application.CompanyService;
@@ -134,7 +135,7 @@ public final class ApplicationContext {
                     ledgerRepo,
                     ledgerRepo,
                     stockRepo,
-                    VoucherService.defaultStrategyRegistry(),
+                    VoucherService.defaultStrategyRegistry(ledgerRepo),
                     session.getTransactionManager(),
                     session.getAuditLogService()
             );
@@ -157,6 +158,13 @@ public final class ApplicationContext {
                     new GstSummaryReportGenerator(ReportType.GSTR_3B, tm)
             ));
         });
+    }
+
+    public Optional<BankReconciliationService> createBankReconciliationService() {
+        return companyService.getActiveSession().map(session -> new BankReconciliationService(
+                session.getTransactionManager(),
+                session.getAuditLogService()
+        ));
     }
 
     public AppPaths getAppPaths() {

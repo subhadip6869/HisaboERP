@@ -236,11 +236,13 @@ public final class VoucherService {
         }
     }
 
-    public static VoucherPostingStrategyRegistry defaultStrategyRegistry() {
+    public static VoucherPostingStrategyRegistry defaultStrategyRegistry(LedgerQueryRepository ledgerRepo) {
         return new VoucherPostingStrategyRegistry(List.of(
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StandardDoubleEntryStrategy(VoucherParentType.CONTRA),
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StandardDoubleEntryStrategy(VoucherParentType.PAYMENT),
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StandardDoubleEntryStrategy(VoucherParentType.RECEIPT),
+                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.ContraVoucherStrategy(ledgerRepo),
+                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.CashBankRuleStrategy(
+                        VoucherParentType.PAYMENT, DrCr.CR, ledgerRepo),
+                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.CashBankRuleStrategy(
+                        VoucherParentType.RECEIPT, DrCr.DR, ledgerRepo),
                 new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StandardDoubleEntryStrategy(VoucherParentType.JOURNAL),
                 new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StandardDoubleEntryStrategy(VoucherParentType.SALES),
                 new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StandardDoubleEntryStrategy(VoucherParentType.PURCHASE),

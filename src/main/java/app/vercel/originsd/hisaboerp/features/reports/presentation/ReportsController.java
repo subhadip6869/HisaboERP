@@ -35,6 +35,7 @@ import java.util.Optional;
 public class ReportsController {
 
     @FXML private ComboBox<ReportType> cmbReportType;
+    @FXML private Label lblLedgerFilter;
     @FXML private ComboBox<Ledger> cmbLedger;
     @FXML private DatePicker dpFrom;
     @FXML private DatePicker dpTo;
@@ -55,7 +56,11 @@ public class ReportsController {
 
         cmbReportType.setItems(FXCollections.observableArrayList(ReportType.values()));
         cmbReportType.setValue(initialType != null ? initialType : ReportType.TRIAL_BALANCE);
-        cmbReportType.valueProperty().addListener((obs, o, n) -> onGenerate());
+        cmbReportType.valueProperty().addListener((obs, o, n) -> {
+            updateReportChrome(n);
+            onGenerate();
+        });
+        updateReportChrome(cmbReportType.getValue());
 
         FinancialYear fy = FinancialYear.current();
         dpFrom.setValue(fy.getStartDate());
@@ -94,6 +99,54 @@ public class ReportsController {
         });
 
         onGenerate();
+    }
+
+    private void updateReportChrome(ReportType type) {
+        if (type == null) return;
+        boolean showLedger = type == ReportType.LEDGER_STATEMENT;
+        lblLedgerFilter.setVisible(showLedger);
+        lblLedgerFilter.setManaged(showLedger);
+        cmbLedger.setVisible(showLedger);
+        cmbLedger.setManaged(showLedger);
+
+        switch (type) {
+            case TRIAL_BALANCE -> {
+                colParticulars.setText("Ledger / Account");
+                colCategory.setText("Under Group");
+                colDebit.setText("Closing Debit (₹)");
+                colCredit.setText("Closing Credit (₹)");
+            }
+            case PROFIT_AND_LOSS -> {
+                colParticulars.setText("Income / Expense Ledger");
+                colCategory.setText("Group");
+                colDebit.setText("Expenses (₹)");
+                colCredit.setText("Incomes (₹)");
+            }
+            case BALANCE_SHEET -> {
+                colParticulars.setText("Asset / Liability Ledger");
+                colCategory.setText("Group");
+                colDebit.setText("Assets (₹)");
+                colCredit.setText("Liabilities (₹)");
+            }
+            case DAY_BOOK -> {
+                colParticulars.setText("Date & Voucher No.");
+                colCategory.setText("Voucher Type & Status");
+                colDebit.setText("Amount (₹)");
+                colCredit.setText("-");
+            }
+            case LEDGER_STATEMENT -> {
+                colParticulars.setText("Date & Voucher No.");
+                colCategory.setText("Voucher Type");
+                colDebit.setText("Debit (₹)");
+                colCredit.setText("Credit (₹)");
+            }
+            case GSTR_1, GSTR_3B -> {
+                colParticulars.setText("Invoice Date & No.");
+                colCategory.setText("Supply Type & POS");
+                colDebit.setText("Inward / Purchase (₹)");
+                colCredit.setText("Outward / Sales (₹)");
+            }
+        }
     }
 
     @FXML
