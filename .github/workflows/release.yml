@@ -1,0 +1,187 @@
+name: Build, Test and Release HisaboERP
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  JAVA_VERSION: "21"
+  JAVAFX_VERSION: "21.0.6"
+
+jobs:
+  # ============================================================================
+  # Stage 1: Test (Runs on push to main and on tag pushes v*)
+  # ============================================================================
+  test:
+    name: Stage 1 - Unit & Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Run JUnit 5 test suite
+        run: mvn -B test
+
+  # ============================================================================
+  # Stage 2: Build Native Installers (4 Targets via packaging scripts)
+  # ============================================================================
+  build-windows:
+    name: Stage 2 - Windows Installer (EXE)
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Install Inno Setup for EXE packaging
+        run: choco install innosetup -y --no-progress
+
+      - name: Package Windows EXE
+        shell: pwsh
+        run: |
+          $appVersion = $env:GITHUB_REF_NAME.TrimStart('v')
+          ./scripts/packaging/package-windows.ps1 -AppVersion "$appVersion" -JavaFxVersion "$env:JAVAFX_VERSION"
+
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows
+          path: target/installer/*.exe
+
+  build-macos:
+    name: Stage 2 - macOS Installer (DMG)
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Package macOS DMG
+        run: |
+          APP_VERSION="${GITHUB_REF_NAME#v}"
+          chmod +x scripts/packaging/package-macos.sh
+          ./scripts/packaging/package-macos.sh "${APP_VERSION}"
+
+      - name: Upload macOS installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-macos
+          path: target/installer/*.dmg
+
+  build-linux-deb:
+    name: Stage 2 - Linux Installer (DEB)
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install DEB packaging tools
+        run: sudo apt-get update && sudo apt-get install -y fakeroot dpkg-dev binutils
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Package Linux DEB
+        run: |
+          APP_VERSION="${GITHUB_REF_NAME#v}"
+          chmod +x scripts/packaging/package-linux.sh
+          ./scripts/packaging/package-linux.sh deb "${APP_VERSION}"
+
+      - name: Upload Linux DEB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-linux-deb
+          path: target/installer/*.deb
+
+  build-linux-rpm:
+    name: Stage 2 - Linux Installer (RPM)
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install RPM packaging tools
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: maven
+
+      - name: Package Linux RPM
+        run: |
+          APP_VERSION="${GITHUB_REF_NAME#v}"
+          chmod +x scripts/packaging/package-linux.sh
+          ./scripts/packaging/package-linux.sh rpm "${APP_VERSION}"
+
+      - name: Upload Linux RPM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-linux-rpm
+          path: target/installer/*.rpm
+
+  # ============================================================================
+  # Stage 3: Create GitHub Release and Attach All 4 Installers + checksums.txt
+  # ============================================================================
+  release:
+    name: Stage 3 - Create Release & Attach Artifacts
+    needs: [build-windows, build-macos, build-linux-deb, build-linux-rpm]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all installer artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-artifacts
+        run: |
+          sha256sum * > checksums.txt
+          cat checksums.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-artifacts/*
