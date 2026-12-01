@@ -35,12 +35,20 @@ public final class ThemeManager {
         configService.setTheme(theme.getId());
 
         if (activeScene != null) {
-            activeScene.getStylesheets().clear();
-            activeScene.getStylesheets().add(BootstrapFX.bootstrapFXStylesheet());
-            URL cssUrl = ThemeManager.class.getResource(theme.getStylesheetResource());
-            if (cssUrl != null) {
-                activeScene.getStylesheets().add(cssUrl.toExternalForm());
-            }
+            applyThemeToScene(activeScene);
+        }
+    }
+
+    public void applyThemeToScene(Scene scene) {
+        if (scene == null) {
+            return;
+        }
+        Theme theme = currentTheme.get();
+        scene.getStylesheets().clear();
+        scene.getStylesheets().add(BootstrapFX.bootstrapFXStylesheet());
+        URL cssUrl = ThemeManager.class.getResource(theme.getStylesheetResource());
+        if (cssUrl != null) {
+            scene.getStylesheets().add(cssUrl.toExternalForm());
         }
     }
 

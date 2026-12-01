@@ -9,9 +9,17 @@ import app.vercel.originsd.hisaboerp.core.keyboard.ShortcutKey;
 import app.vercel.originsd.hisaboerp.core.keyboard.ShortcutRegistry;
 import app.vercel.originsd.hisaboerp.core.keyboard.SingleKeyHotkeyHandler;
 import app.vercel.originsd.hisaboerp.core.theme.Theme;
+import app.vercel.originsd.hisaboerp.features.accounts.presentation.AccountsMasterController;
+import app.vercel.originsd.hisaboerp.features.accounts.presentation.QuickLedgerModal;
+import app.vercel.originsd.hisaboerp.features.company.domain.ActiveCompanyChangedEvent;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyProfile;
+import app.vercel.originsd.hisaboerp.features.company.presentation.CompanyManagementController;
+import app.vercel.originsd.hisaboerp.features.inventory.presentation.InventoryMasterController;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
@@ -106,6 +114,23 @@ public class MainShellController {
 
         registerGlobalShortcuts();
         registerNavigationHotkeys();
+        context.getEventBus().subscribe(ActiveCompanyChangedEvent.class, this::onActiveCompanyChanged);
+    }
+
+    private void onActiveCompanyChanged(ActiveCompanyChangedEvent event) {
+        Platform.runLater(() -> {
+            CompanyProfile company = event.activeCompany();
+            if (company == null) {
+                FinancialYear fy = FinancialYear.forDate(LocalDate.now());
+                btnCompanyFyPill.setText("No Company Selected  •  " + fy.getLabel());
+                lblSelectedCompanyName.setText("No Company Open (Press F1 or Alt+F3)");
+            } else {
+                FinancialYear fy = FinancialYear.forDate(company.financialYearStart());
+                btnCompanyFyPill.setText(company.name() + " (" + company.companyCode() + ")  •  " + fy.getLabel());
+                lblSelectedCompanyName.setText(company.name() + " [" + company.companyCode() + "]");
+                lblCurrentPeriod.setText(fy.formatPeriod());
+            }
+        });
     }
 
     private void registerGlobalShortcuts() {
@@ -137,7 +162,17 @@ public class MainShellController {
         registry.registerGlobal(ShortcutKey.ctrl(KeyCode.TAB), "Next Tab", this::selectNextWorkspaceTab);
         registry.registerGlobal(ShortcutKey.ctrl(KeyCode.N), "Toggle Calculator", this::toggleCalculator);
         registry.registerGlobal(ShortcutKey.ctrl(KeyCode.M), "Return to Workspace", this::returnFromCalculator);
+        registry.registerGlobal(ShortcutKey.alt(KeyCode.C), "Quick Create Ledger", this::onQuickCreateLedger);
         registry.registerGlobal(ShortcutKey.of(KeyCode.ESCAPE), "Back / Quit", this::handleEscape);
+    }
+
+    private void onQuickCreateLedger() {
+        Node focusOwner = rootPane.getScene() != null ? rootPane.getScene().getFocusOwner() : workspaceTabPane;
+        QuickLedgerModal.showAndWait(
+                context,
+                rootPane.getScene() != null ? rootPane.getScene().getWindow() : null,
+                focusOwner
+        );
     }
 
     private void registerNavigationHotkeys() {
@@ -336,18 +371,58 @@ public class MainShellController {
         lblBreadcrumb.setText("HisaboERP  /  Overview");
     }
 
-    @FXML private void onAccountsInfoClick() { setActiveNavButton(navAccounts); openPlaceholderTab("Accounts & Ledgers", "Manage Account Groups, Ledgers, Cost Centres, and Voucher Types (Phase 4)."); }
-    @FXML private void onInventoryInfoClick() { setActiveNavButton(navInventory); openPlaceholderTab("Inventory & HSN", "Manage Stock Groups, Categories, Units, Godowns, and HSN/SAC Stock Items (Phase 4)."); }
+    private <T> void openFxmlTab(String title, String fxmlResource, java.util.function.Consumer<T> controllerInitializer) {
+        for (Tab tab : workspaceTabPane.getTabs()) {
+            if (title.equals(tab.getText())) {
+                workspaceTabPane.getSelectionModel().select(tab);
+                lblBreadcrumb.setText("HisaboERP  /  " + title);
+                return;
+            }
+        }
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(fxmlResource));
+            Parent view = loader.load();
+            T controller = loader.getController();
+            controllerInitializer.accept(controller);
+            Tab tab = new Tab(title, view);
+            tab.setClosable(true);
+            workspaceTabPane.getTabs().add(tab);
+            workspaceTabPane.getSelectionModel().select(tab);
+            lblBreadcrumb.setText("HisaboERP  /  " + title);
+        } catch (Exception ex) {
+            openPlaceholderTab(title, "Failed to load view: " + ex.getMessage());
+        }
+    }
+
+    @FXML private void onAccountsInfoClick() {
+        setActiveNavButton(navAccounts);
+        openFxmlTab("Accounts & Ledgers",
+                "/app/vercel/originsd/hisaboerp/features/accounts/AccountsMasterView.fxml",
+                (AccountsMasterController c) -> c.initializeContext(context));
+    }
+
+    @FXML private void onInventoryInfoClick() {
+        setActiveNavButton(navInventory);
+        openFxmlTab("Inventory & HSN",
+                "/app/vercel/originsd/hisaboerp/features/inventory/InventoryMasterView.fxml",
+                (InventoryMasterController c) -> c.initializeContext(context));
+    }
+
     @FXML private void onGstClick() { setActiveNavButton(navGst); openPlaceholderTab("GST Returns", "GSTIN Validation, CGST/SGST/IGST Split, GSTR-1 & GSTR-3B Summaries (Phase 6)."); }
     @FXML private void onReportsClick() { setActiveNavButton(navReports); openPlaceholderTab("Financial Reports", "Balance Sheet, Profit & Loss, Trial Balance, Day Book, and Ledger Statement (Phase 6)."); }
     @FXML private void onBankingClick() { setActiveNavButton(navBanking); openPlaceholderTab("Banking & BRS", "Bank Reconciliation, Cheque Register, and Post-Dated Vouchers (Phase 6)."); }
 
-    @FXML private void onSelectCompanyAction() { openPlaceholderTab("Select Company (F1)", "Open or switch local .hisabo company databases (Phase 4)."); }
-    @FXML private void onShutCompanyAction() { openPlaceholderTab("Shut Company (Alt+F1)", "Close active company database cleanly (Phase 4)."); }
+    @FXML private void onSelectCompanyAction() { onCompanyInfoAction(); }
+    @FXML private void onShutCompanyAction() { context.getCompanyService().shutActiveCompany(); }
     @FXML private void onChangeDateAction() { openPlaceholderTab("Working Date (F2)", "Change active voucher entry date."); }
     @FXML private void onChangePeriodAction() { openPlaceholderTab("Financial Period (Alt+F2)", "Change active reporting financial period."); }
-    @FXML private void onSwitchCompanyAction() { openPlaceholderTab("Switch Company (F3)", "Switch between open companies (Phase 4)."); }
-    @FXML private void onCompanyInfoAction() { setActiveNavButton(navCompanyInfo); openPlaceholderTab("Company & Backup (Alt+F3)", "Create Company, Local .hbk Backup & Restore (Phase 4)."); }
+    @FXML private void onSwitchCompanyAction() { onCompanyInfoAction(); }
+    @FXML private void onCompanyInfoAction() {
+        setActiveNavButton(navCompanyInfo);
+        openFxmlTab("Company & Backup",
+                "/app/vercel/originsd/hisaboerp/features/company/CompanyManagementView.fxml",
+                (CompanyManagementController c) -> c.initializeContext(context));
+    }
 
     @FXML private void onContraVoucherAction() { setActiveNavButton(navContra); openPlaceholderTab("Contra (F4)", "Cash & Bank transfer voucher entry (Phase 5)."); }
     @FXML private void onPaymentVoucherAction() { setActiveNavButton(navPayment); openPlaceholderTab("Payment (F5)", "Payment voucher entry (Phase 5)."); }

@@ -1,0 +1,47 @@
+package app.vercel.originsd.hisaboerp.features.accounts.domain;
+
+import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
+import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+
+import java.math.BigDecimal;
+import java.util.Objects;
+
+/**
+ * Pure domain entity representing an Accounting Ledger.
+ */
+public record Ledger(
+        long id,
+        String name,
+        String alias,
+        long groupId,
+        String groupName,
+        BigDecimal openingBalance,
+        DrCr openingBalanceType,
+        BigDecimal currentBalance,
+        DrCr currentBalanceType,
+        String gstin,
+        String stateCode,
+        String pan,
+        String registrationType,
+        BigDecimal creditLimit,
+        int creditDays,
+        String bankAccountNo,
+        String ifscCode,
+        String bankName,
+        boolean systemDefault,
+        boolean active
+) {
+    public Ledger {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Ledger name must not be blank");
+        }
+        if (groupId <= 0) {
+            throw new IllegalArgumentException("Ledger must belong to a valid Account Group");
+        }
+        openingBalance = MoneyUtils.scaleInternal(openingBalance);
+        currentBalance = MoneyUtils.scaleInternal(currentBalance);
+        creditLimit = MoneyUtils.scaleInternal(creditLimit);
+        Objects.requireNonNull(openingBalanceType, "openingBalanceType must not be null");
+        Objects.requireNonNull(currentBalanceType, "currentBalanceType must not be null");
+    }
+}

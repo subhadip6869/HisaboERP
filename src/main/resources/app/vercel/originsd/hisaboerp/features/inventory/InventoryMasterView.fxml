@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="app.vercel.originsd.hisaboerp.features.inventory.presentation.InventoryMasterController"
+      spacing="12">
+    <padding><Insets top="14" right="14" bottom="14" left="14"/></padding>
+
+    <GridPane hgap="14" vgap="14" VBox.vgrow="ALWAYS">
+        <columnConstraints>
+            <ColumnConstraints percentWidth="60"/>
+            <ColumnConstraints percentWidth="40"/>
+        </columnConstraints>
+
+        <!-- Left: Stock Items Table -->
+        <VBox GridPane.columnIndex="0" styleClass="surface-card" spacing="8">
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <Label text="Stock Items &amp; HSN/SAC Catalog" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Refresh" styleClass="top-icon-btn" onAction="#onRefresh"/>
+            </HBox>
+            <TableView fx:id="tblItems" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="colItemName" text="Item Name" prefWidth="190"/>
+                    <TableColumn fx:id="colHsn" text="HSN/SAC" prefWidth="90"/>
+                    <TableColumn fx:id="colGstRate" text="GST %" prefWidth="70"/>
+                    <TableColumn fx:id="colUnit" text="Unit" prefWidth="65"/>
+                    <TableColumn fx:id="colQty" text="Qty" prefWidth="90"/>
+                    <TableColumn fx:id="colValue" text="Value" prefWidth="110"/>
+                </columns>
+            </TableView>
+            <Label fx:id="lblStatus" text="" styleClass="secondary-text"/>
+        </VBox>
+
+        <!-- Right: Create Stock Item -->
+        <VBox GridPane.columnIndex="1" styleClass="surface-card" spacing="10">
+            <Label text="Create Stock Item" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+            <Separator/>
+            <GridPane hgap="10" vgap="8">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="120" prefWidth="130"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                </columnConstraints>
+
+                <Label text="Item Name *" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                <TextField fx:id="txtItemName" promptText="e.g. Dell Latitude 5440" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                <Label text="Unit of Measure *" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                <ComboBox fx:id="cmbUnit" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                <Label text="HSN / SAC Code" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                <TextField fx:id="txtHsnCode" promptText="e.g. 8471" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                <Label text="GST Rate (%)" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                <TextField fx:id="txtGstRate" text="18" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+                <Label text="Opening Qty" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                <TextField fx:id="txtOpeningQty" text="0" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+                <Label text="Opening Rate" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                <TextField fx:id="txtOpeningRate" text="0.00" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+            </GridPane>
+            <HBox alignment="CENTER_RIGHT">
+                <Button text="Save Stock Item" styleClass="brand-primary-btn" onAction="#onCreateItem"/>
+            </HBox>
+        </VBox>
+    </GridPane>
+</VBox>

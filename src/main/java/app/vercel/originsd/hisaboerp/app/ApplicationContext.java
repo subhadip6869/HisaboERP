@@ -6,9 +6,20 @@ import app.vercel.originsd.hisaboerp.core.keyboard.ShortcutRegistry;
 import app.vercel.originsd.hisaboerp.core.keyboard.SingleKeyHotkeyHandler;
 import app.vercel.originsd.hisaboerp.core.keyboard.TallyKeymapEngine;
 import app.vercel.originsd.hisaboerp.core.theme.ThemeManager;
+import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMasterService;
+import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.DefaultCompanySeeder;
+import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.SqliteAccountGroupRepository;
+import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.SqliteLedgerRepository;
+import app.vercel.originsd.hisaboerp.features.company.application.ActiveCompanySession;
+import app.vercel.originsd.hisaboerp.features.company.application.CompanyBackupService;
+import app.vercel.originsd.hisaboerp.features.company.application.CompanyService;
+import app.vercel.originsd.hisaboerp.features.company.infrastructure.SqliteCompanyRepository;
+import app.vercel.originsd.hisaboerp.features.inventory.application.InventoryMasterService;
+import app.vercel.originsd.hisaboerp.features.inventory.infrastructure.SqliteStockItemRepository;
 
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Lightweight manual Constructor-Injection container for HisaboERP.
@@ -24,6 +35,8 @@ public final class ApplicationContext {
     private final ShortcutRegistry shortcutRegistry;
     private final SingleKeyHotkeyHandler singleKeyHandler;
     private final TallyKeymapEngine keymapEngine;
+    private final CompanyService companyService;
+    private final CompanyBackupService companyBackupService;
 
     private ApplicationContext(
             AppPaths appPaths,
@@ -33,7 +46,9 @@ public final class ApplicationContext {
             FocusStack focusStack,
             ShortcutRegistry shortcutRegistry,
             SingleKeyHotkeyHandler singleKeyHandler,
-            TallyKeymapEngine keymapEngine
+            TallyKeymapEngine keymapEngine,
+            CompanyService companyService,
+            CompanyBackupService companyBackupService
     ) {
         this.appPaths = Objects.requireNonNull(appPaths, "appPaths");
         this.configService = Objects.requireNonNull(configService, "configService");
@@ -43,6 +58,8 @@ public final class ApplicationContext {
         this.shortcutRegistry = Objects.requireNonNull(shortcutRegistry, "shortcutRegistry");
         this.singleKeyHandler = Objects.requireNonNull(singleKeyHandler, "singleKeyHandler");
         this.keymapEngine = Objects.requireNonNull(keymapEngine, "keymapEngine");
+        this.companyService = Objects.requireNonNull(companyService, "companyService");
+        this.companyBackupService = Objects.requireNonNull(companyBackupService, "companyBackupService");
     }
 
     /**
@@ -59,16 +76,41 @@ public final class ApplicationContext {
         SingleKeyHotkeyHandler singleKeyHandler = new SingleKeyHotkeyHandler();
         TallyKeymapEngine keymapEngine = new TallyKeymapEngine(shortcutRegistry, singleKeyHandler, focusStack);
 
-        return new ApplicationContext(
-                paths,
+        SqliteCompanyRepository companyRepo = new SqliteCompanyRepository();
+        CompanyService companyService = new CompanyService(
                 config,
-                bus,
-                themeManager,
-                focusStack,
-                shortcutRegistry,
-                singleKeyHandler,
-                keymapEngine
+                companyRepo,
+                new DefaultCompanySeeder(),
+                bus
         );
+        CompanyBackupService backupService = new CompanyBackupService(companyRepo);
+
+        return new ApplicationContext(
+                paths, config, bus, themeManager,
+                focusStack, shortcutRegistry, singleKeyHandler, keymapEngine,
+                companyService, backupService
+        );
+    }
+
+    public Optional<AccountMasterService> createAccountMasterService() {
+        return companyService.getActiveSession().map(session -> {
+            SqliteLedgerRepository ledgerRepo = new SqliteLedgerRepository(session.getTransactionManager());
+            return new AccountMasterService(
+                    new SqliteAccountGroupRepository(session.getTransactionManager()),
+                    ledgerRepo,
+                    ledgerRepo,
+                    session.getTransactionManager(),
+                    session.getAuditLogService()
+            );
+        });
+    }
+
+    public Optional<InventoryMasterService> createInventoryMasterService() {
+        return companyService.getActiveSession().map(session -> new InventoryMasterService(
+                new SqliteStockItemRepository(session.getTransactionManager()),
+                session.getTransactionManager(),
+                session.getAuditLogService()
+        ));
     }
 
     public AppPaths getAppPaths() {
@@ -103,6 +145,18 @@ public final class ApplicationContext {
         return keymapEngine;
     }
 
+    public CompanyService getCompanyService() {
+        return companyService;
+    }
+
+    public CompanyBackupService getCompanyBackupService() {
+        return companyBackupService;
+    }
+
+    public Optional<ActiveCompanySession> getActiveSession() {
+        return companyService.getActiveSession();
+    }
+
     public Path getDefaultDataDirectory() {
         return configService.getCompanyDataDirectory();
     }
@@ -111,6 +165,6 @@ public final class ApplicationContext {
      * Releases any open resources cleanly on application exit.
      */
     public void shutdown() {
-        // Active company ConnectionManager and background executors will be closed here.
+        companyService.shutActiveCompany();
     }
 }

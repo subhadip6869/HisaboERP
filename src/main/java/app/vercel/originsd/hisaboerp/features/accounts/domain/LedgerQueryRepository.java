@@ -1,0 +1,20 @@
+package app.vercel.originsd.hisaboerp.features.accounts.domain;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * ISP-segregated read-only repository for Ledger queries.
+ */
+public interface LedgerQueryRepository {
+
+    List<Ledger> findAllActive();
+
+    List<Ledger> searchByName(String query);
+
+    Optional<Ledger> findById(long id);
+
+    Optional<Ledger> findByName(String name);
+
+    List<Ledger> findByGroupNames(List<String> groupNames);
+}

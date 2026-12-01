@@ -1,0 +1,98 @@
+package app.vercel.originsd.hisaboerp.features.inventory.application;
+
+import app.vercel.originsd.hisaboerp.core.accounting.AccountingValidationException;
+import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.audit.AuditAction;
+import app.vercel.originsd.hisaboerp.core.audit.AuditLogService;
+import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
+import app.vercel.originsd.hisaboerp.features.inventory.domain.Godown;
+import app.vercel.originsd.hisaboerp.features.inventory.domain.GstTaxability;
+import app.vercel.originsd.hisaboerp.features.inventory.domain.StockGroup;
+import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItem;
+import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItemRepository;
+import app.vercel.originsd.hisaboerp.features.inventory.domain.UnitOfMeasure;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Application service for Inventory Masters (Stock Items, Stock Groups, Units, Godowns).
+ */
+public final class InventoryMasterService {
+
+    private final StockItemRepository repository;
+    private final TransactionManager transactionManager;
+    private final AuditLogService auditLogService;
+
+    public InventoryMasterService(
+            StockItemRepository repository,
+            TransactionManager transactionManager,
+            AuditLogService auditLogService
+    ) {
+        this.repository = Objects.requireNonNull(repository);
+        this.transactionManager = Objects.requireNonNull(transactionManager);
+        this.auditLogService = Objects.requireNonNull(auditLogService);
+    }
+
+    public List<UnitOfMeasure> listUnits() {
+        return repository.findAllUnits();
+    }
+
+    public List<StockGroup> listStockGroups() {
+        return repository.findAllStockGroups();
+    }
+
+    public List<Godown> listGodowns() {
+        return repository.findAllGodowns();
+    }
+
+    public List<StockItem> listActiveItems() {
+        return repository.findAllActiveItems();
+    }
+
+    public StockItem createStockItem(
+            String name,
+            Long stockGroupId,
+            long unitId,
+            String hsnSacCode,
+            GstTaxability taxability,
+            BigDecimal gstRate,
+            BigDecimal openingQty,
+            BigDecimal openingRate
+    ) {
+        if (name == null || name.isBlank()) {
+            throw new AccountingValidationException("Stock Item name must not be blank.");
+        }
+        String trimmed = name.trim();
+        if (repository.findItemByName(trimmed).isPresent()) {
+            throw new AccountingValidationException("Stock Item already exists: " + trimmed);
+        }
+
+        BigDecimal rate = MoneyUtils.scaleInternal(gstRate);
+        BigDecimal halfRate = MoneyUtils.divide(rate, new BigDecimal("2"));
+        BigDecimal qty = MoneyUtils.scaleInternal(openingQty);
+        BigDecimal itemRate = MoneyUtils.scaleInternal(openingRate);
+        BigDecimal value = MoneyUtils.multiply(qty, itemRate);
+
+        return transactionManager.executeInTransaction(conn -> {
+            StockItem item = new StockItem(
+                    0L, trimmed, null, stockGroupId, null, unitId, null,
+                    hsnSacCode, taxability == null ? GstTaxability.TAXABLE : taxability,
+                    rate, halfRate, halfRate, rate,
+                    qty, itemRate, value, qty, value, true
+            );
+            StockItem created = repository.createItem(item);
+            auditLogService.record(
+                    conn,
+                    "STOCK_ITEM",
+                    created.id(),
+                    AuditAction.CREATE,
+                    null,
+                    "{\"name\":\"" + created.name() + "\",\"hsn\":\"" + created.hsnSacCode() + "\"}",
+                    "Created stock item " + created.name()
+            );
+            return created;
+        });
+    }
+}
