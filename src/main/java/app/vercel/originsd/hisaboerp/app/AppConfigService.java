@@ -37,7 +37,7 @@ public final class AppConfigService {
             }
         }
         properties.putIfAbsent(KEY_DATA_DIR, appPaths.getDefaultCompanyDataDirectory().toString());
-        properties.putIfAbsent(KEY_THEME, "tally-classic");
+        properties.putIfAbsent(KEY_THEME, "hisabo-light");
         if (isNew) {
             save();
         }
@@ -58,7 +58,7 @@ public final class AppConfigService {
     }
 
     public synchronized String getTheme() {
-        return properties.getProperty(KEY_THEME, "tally-classic");
+        return properties.getProperty(KEY_THEME, "hisabo-light");
     }
 
     public synchronized void setTheme(String themeName) {

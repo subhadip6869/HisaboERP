@@ -1,0 +1,311 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="app.vercel.originsd.hisaboerp.features.gateway.presentation.MainShellController"
+            fx:id="rootPane">
+
+    <!-- 1. TOP COMMAND HEADER (40px) -->
+    <top>
+        <HBox styleClass="top-command-header" alignment="CENTER_LEFT" spacing="10">
+            <Button fx:id="btnToggleRail" styleClass="top-icon-btn" onAction="#onToggleRailAction" focusTraversable="false">
+                <graphic><FontIcon iconLiteral="bi-layout-sidebar" iconSize="14"/></graphic>
+            </Button>
+            <HBox alignment="CENTER_LEFT" spacing="6">
+                <FontIcon iconLiteral="bi-journal-bookmark-fill" iconSize="16" iconColor="#0F766E"/>
+                <Label text="HisaboERP" styleClass="brand-title"/>
+            </HBox>
+
+            <Button fx:id="btnCompanyFyPill" text="No Company Selected  •  FY 2026-27"
+                    styleClass="company-fy-pill" onAction="#onSelectCompanyAction" focusTraversable="false">
+                <graphic><FontIcon iconLiteral="bi-building" iconSize="13"/></graphic>
+            </Button>
+
+            <Region HBox.hgrow="ALWAYS"/>
+            <TextField fx:id="txtQuickJump" styleClass="quick-jump-field"
+                       promptText="Quick Jump: screen, ledger, or voucher... (Ctrl+K)"
+                       onAction="#onQuickJumpAction"/>
+            <Region HBox.hgrow="ALWAYS"/>
+
+            <Button fx:id="btnPrint" text="Print" styleClass="top-icon-btn" onAction="#onPrintAction" focusTraversable="false">
+                <graphic><FontIcon iconLiteral="bi-printer" iconSize="13"/></graphic>
+            </Button>
+            <Button fx:id="btnExport" text="Export" styleClass="top-icon-btn" onAction="#onExportAction" focusTraversable="false">
+                <graphic><FontIcon iconLiteral="bi-box-arrow-up-right" iconSize="13"/></graphic>
+            </Button>
+            <Button fx:id="btnImport" text="Import" styleClass="top-icon-btn" onAction="#onImportAction" focusTraversable="false">
+                <graphic><FontIcon iconLiteral="bi-box-arrow-in-down" iconSize="13"/></graphic>
+            </Button>
+            <Button fx:id="btnFeatures" text="Features" styleClass="top-icon-btn" onAction="#onFeaturesAction" focusTraversable="false">
+                <graphic><FontIcon iconLiteral="bi-sliders" iconSize="13"/></graphic>
+            </Button>
+            <Button fx:id="btnSettings" text="Settings" styleClass="top-icon-btn" onAction="#onConfigureAction" focusTraversable="false">
+                <graphic><FontIcon iconLiteral="bi-gear" iconSize="13"/></graphic>
+            </Button>
+            <Button fx:id="btnThemeToggle" text="Origin Light" styleClass="top-icon-btn" onAction="#onToggleThemeAction" focusTraversable="false">
+                <graphic><FontIcon iconLiteral="bi-circle-half" iconSize="13"/></graphic>
+            </Button>
+        </HBox>
+    </top>
+
+    <!-- 2. LEFT COLLAPSIBLE NAVIGATION RAIL (220px expanded / 56px collapsed) -->
+    <left>
+        <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
+                    style="-fx-background: #0F172A; -fx-background-color: #0F172A; -fx-padding: 0;">
+            <VBox fx:id="navRail" styleClass="nav-rail" prefWidth="220" minWidth="56" maxWidth="220" spacing="1">
+                <Label fx:id="secOverview" text="OVERVIEW" styleClass="nav-section-label"/>
+                <Button fx:id="navOverview" styleClass="nav-item-btn, nav-item-active" maxWidth="Infinity"
+                        onAction="#onOverviewClick" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-grid-1x2" iconSize="15" iconColor="#14B8A6"/>
+                            <Label text="Dashboard" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="O" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+
+                <Label fx:id="secMasters" text="MASTERS" styleClass="nav-section-label"/>
+                <Button fx:id="navAccounts" styleClass="nav-item-btn" maxWidth="Infinity"
+                        onAction="#onAccountsInfoClick" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-diagram-3" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="Accounts &amp; Ledgers" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="A" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+                <Button fx:id="navInventory" styleClass="nav-item-btn" maxWidth="Infinity"
+                        onAction="#onInventoryInfoClick" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-box-seam" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="Inventory &amp; HSN" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="I" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+
+                <Label fx:id="secVouchers" text="VOUCHERS" styleClass="nav-section-label"/>
+                <Button fx:id="navContra" styleClass="nav-item-btn" maxWidth="Infinity" onAction="#onContraVoucherAction" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-arrow-left-right" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="Contra" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="F4" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+                <Button fx:id="navPayment" styleClass="nav-item-btn" maxWidth="Infinity" onAction="#onPaymentVoucherAction" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-cash-stack" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="Payment" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="F5" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+                <Button fx:id="navReceipt" styleClass="nav-item-btn" maxWidth="Infinity" onAction="#onReceiptVoucherAction" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-wallet2" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="Receipt" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="F6" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+                <Button fx:id="navJournal" styleClass="nav-item-btn" maxWidth="Infinity" onAction="#onJournalVoucherAction" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-journal-text" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="Journal" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="F7" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+                <Button fx:id="navSales" styleClass="nav-item-btn" maxWidth="Infinity" onAction="#onSalesVoucherAction" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-receipt" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="Sales Invoice" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="F8" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+                <Button fx:id="navPurchase" styleClass="nav-item-btn" maxWidth="Infinity" onAction="#onPurchaseVoucherAction" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-cart-check" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="Purchase Bill" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="F9" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+
+                <Label fx:id="secStatutory" text="STATUTORY &amp; REPORTS" styleClass="nav-section-label"/>
+                <Button fx:id="navGst" styleClass="nav-item-btn" maxWidth="Infinity" onAction="#onGstClick" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-percent" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="GST Returns" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="G" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+                <Button fx:id="navReports" styleClass="nav-item-btn" maxWidth="Infinity" onAction="#onReportsClick" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-bar-chart-line" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="Financial Reports" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="R" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+                <Button fx:id="navBanking" styleClass="nav-item-btn" maxWidth="Infinity" onAction="#onBankingClick" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-credit-card" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="Banking &amp; BRS" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="K" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+
+                <Label fx:id="secData" text="DATA TOOLS" styleClass="nav-section-label"/>
+                <Button fx:id="navCompanyInfo" styleClass="nav-item-btn" maxWidth="Infinity" onAction="#onCompanyInfoAction" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-hdd-stack" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="Company &amp; Backup" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="Alt+F3" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+                <Button fx:id="navDataExchange" styleClass="nav-item-btn" maxWidth="Infinity" onAction="#onImportAction" focusTraversable="false">
+                    <graphic>
+                        <HBox alignment="CENTER_LEFT" spacing="10" maxWidth="Infinity">
+                            <FontIcon iconLiteral="bi-arrow-repeat" iconSize="15" iconColor="#94A3B8"/>
+                            <Label text="XML Migration" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                            <Label text="X" styleClass="nav-shortcut-badge"/>
+                        </HBox>
+                    </graphic>
+                </Button>
+            </VBox>
+        </ScrollPane>
+    </left>
+
+    <!-- 3. CENTER TABBED WORKSPACE -->
+    <center>
+        <VBox styleClass="center-workspace">
+            <HBox styleClass="breadcrumb-bar" alignment="CENTER_LEFT" spacing="10">
+                <Label fx:id="lblBreadcrumb" text="HisaboERP  /  Overview" styleClass="breadcrumb-text"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblActiveDateBanner" text="Date: 1-Apr-2026" styleClass="secondary-text" style="-fx-font-size: 12px;"/>
+                <Button text="Select Company (F1)" styleClass="brand-primary-btn" onAction="#onSelectCompanyAction" focusTraversable="false"/>
+            </HBox>
+
+            <TabPane fx:id="workspaceTabPane" styleClass="workspace-tab-pane" VBox.vgrow="ALWAYS" tabClosingPolicy="SELECTED_TAB">
+                <Tab fx:id="tabOverview" text="Overview" closable="false">
+                    <GridPane hgap="14" vgap="14">
+                        <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+                        <columnConstraints>
+                            <ColumnConstraints percentWidth="55"/>
+                            <ColumnConstraints percentWidth="45"/>
+                        </columnConstraints>
+
+                        <!-- Active Company Card -->
+                        <VBox GridPane.columnIndex="0" styleClass="surface-card" spacing="10">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <FontIcon iconLiteral="bi-building" iconSize="16" iconColor="#0F766E"/>
+                                <Label text="Active Company Workspace" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+                            </HBox>
+                            <Separator/>
+                            <HBox spacing="24">
+                                <VBox spacing="2">
+                                    <Label text="COMPANY" styleClass="secondary-text" style="-fx-font-size: 11px; -fx-font-weight: bold;"/>
+                                    <Label fx:id="lblSelectedCompanyName" text="No Company Open (Press F1 or Alt+F3)" style="-fx-font-weight: bold;"/>
+                                </VBox>
+                                <VBox spacing="2">
+                                    <Label text="FINANCIAL PERIOD" styleClass="secondary-text" style="-fx-font-size: 11px; -fx-font-weight: bold;"/>
+                                    <Label fx:id="lblCurrentPeriod" text="1-Apr-2026 to 31-Mar-2027" style="-fx-font-weight: bold;"/>
+                                </VBox>
+                            </HBox>
+                            <VBox spacing="2">
+                                <Label text="WORKING DATE" styleClass="secondary-text" style="-fx-font-size: 11px; -fx-font-weight: bold;"/>
+                                <Label fx:id="lblCurrentDate" text="Wednesday, 1-Apr-2026"/>
+                            </VBox>
+                        </VBox>
+
+                        <!-- Keyboard Productivity Card -->
+                        <VBox GridPane.columnIndex="1" styleClass="surface-card" spacing="8">
+                            <HBox alignment="CENTER_LEFT" spacing="8">
+                                <FontIcon iconLiteral="bi-keyboard" iconSize="16" iconColor="#0F766E"/>
+                                <Label text="Keyboard-First Shortcuts" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+                            </HBox>
+                            <Separator/>
+                            <Label text="Ctrl+K   Quick Jump to any screen or ledger"/>
+                            <Label text="Ctrl+B   Collapse / Expand navigation rail"/>
+                            <Label text="Ctrl+Tab Switch between open workspace tabs"/>
+                            <Label text="F4 – F9  Open Contra, Payment, Receipt, Journal, Sales, Purchase"/>
+                            <Label text="Alt+C    Create Master inline from any voucher field"/>
+                            <Label text="Ctrl+N   Toggle live arithmetic Calculator dock"/>
+                        </VBox>
+                    </GridPane>
+                </Tab>
+            </TabPane>
+        </VBox>
+    </center>
+
+    <!-- 4. BOTTOM CONTEXTUAL SHORTCUT STRIP & CALCULATOR DOCK -->
+    <bottom>
+        <VBox styleClass="bottom-dock">
+            <!-- Expandable Calculator Drawer (120px when open -> 150px total) -->
+            <VBox fx:id="calculatorPanel" styleClass="calculator-drawer" spacing="5"
+                  visible="false" managed="false" prefHeight="120" minHeight="120" maxHeight="120">
+                <HBox alignment="CENTER_LEFT" spacing="8">
+                    <FontIcon iconLiteral="bi-calculator" iconSize="13" iconColor="#0F766E"/>
+                    <Label text="Calculator Dock (Ctrl+N toggle • Ctrl+M return to workspace • Enter evaluate)"
+                           styleClass="secondary-text" style="-fx-font-size: 11.5px; -fx-font-weight: bold;"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button text="Clear" styleClass="top-icon-btn" onAction="#onClearCalculator" focusTraversable="false"/>
+                </HBox>
+                <TextArea fx:id="txtCalculatorHistory" styleClass="calculator-output"
+                          editable="false" focusTraversable="false" prefHeight="54" wrapText="true"/>
+                <TextField fx:id="txtCalculatorInput" promptText="Enter expression (e.g. 12500 * 1.18)..."
+                           onAction="#onEvaluateCalculator"/>
+            </VBox>
+
+            <!-- 30px Contextual Shortcut Strip -->
+            <HBox styleClass="bottom-status-strip" alignment="CENTER_LEFT" spacing="8">
+                <Label text="F4 Contra" styleClass="shortcut-pill"/>
+                <Label text="F5 Payment" styleClass="shortcut-pill"/>
+                <Label text="F8 Sales" styleClass="shortcut-pill"/>
+                <Label text="Alt+C Master" styleClass="shortcut-pill"/>
+                <Label text="Ctrl+A Save" styleClass="shortcut-pill"/>
+                <Label text="Ctrl+N Calc" styleClass="shortcut-pill"/>
+                <Separator orientation="VERTICAL"/>
+                <Label fx:id="lblStatusDataPath" text="Data: ..."/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="HisaboERP v1.0.0  •  OriginSD (originsd.vercel.app)" style="-fx-font-weight: bold;"/>
+            </HBox>
+        </VBox>
+    </bottom>
+</BorderPane>

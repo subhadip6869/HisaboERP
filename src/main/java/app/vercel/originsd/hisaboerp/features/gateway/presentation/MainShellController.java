@@ -1,0 +1,367 @@
+package app.vercel.originsd.hisaboerp.features.gateway.presentation;
+
+import app.vercel.originsd.hisaboerp.app.ApplicationContext;
+import app.vercel.originsd.hisaboerp.core.accounting.FinancialYear;
+import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
+import app.vercel.originsd.hisaboerp.core.keyboard.CalculatorEvaluator;
+import app.vercel.originsd.hisaboerp.core.keyboard.FocusStack;
+import app.vercel.originsd.hisaboerp.core.keyboard.ShortcutKey;
+import app.vercel.originsd.hisaboerp.core.keyboard.ShortcutRegistry;
+import app.vercel.originsd.hisaboerp.core.keyboard.SingleKeyHotkeyHandler;
+import app.vercel.originsd.hisaboerp.core.theme.Theme;
+import javafx.application.Platform;
+import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Controller for the original 4-zone HisaboERP desktop shell:
+ * Top Command Header, Collapsible Left Navigation Rail (Ctrl+B),
+ * Center Tabbed Workspace (Ctrl+Tab), and Bottom Contextual Shortcut & Calculator Dock (Ctrl+N).
+ */
+public class MainShellController {
+
+    private static final DateTimeFormatter BANNER_DATE_FMT = DateTimeFormatter.ofPattern("d-MMM-yyyy");
+    private static final DateTimeFormatter FULL_DATE_FMT = DateTimeFormatter.ofPattern("EEEE, d-MMM-yyyy");
+
+    @FXML private BorderPane rootPane;
+    @FXML private Button btnCompanyFyPill;
+    @FXML private TextField txtQuickJump;
+    @FXML private Button btnThemeToggle;
+
+    @FXML private VBox navRail;
+    @FXML private Label secOverview;
+    @FXML private Label secMasters;
+    @FXML private Label secVouchers;
+    @FXML private Label secStatutory;
+    @FXML private Label secData;
+
+    @FXML private Button navOverview;
+    @FXML private Button navAccounts;
+    @FXML private Button navInventory;
+    @FXML private Button navContra;
+    @FXML private Button navPayment;
+    @FXML private Button navReceipt;
+    @FXML private Button navJournal;
+    @FXML private Button navSales;
+    @FXML private Button navPurchase;
+    @FXML private Button navGst;
+    @FXML private Button navReports;
+    @FXML private Button navBanking;
+    @FXML private Button navCompanyInfo;
+    @FXML private Button navDataExchange;
+
+    @FXML private Label lblBreadcrumb;
+    @FXML private Label lblActiveDateBanner;
+    @FXML private TabPane workspaceTabPane;
+    @FXML private Tab tabOverview;
+
+    @FXML private Label lblSelectedCompanyName;
+    @FXML private Label lblCurrentPeriod;
+    @FXML private Label lblCurrentDate;
+
+    @FXML private VBox calculatorPanel;
+    @FXML private TextArea txtCalculatorHistory;
+    @FXML private TextField txtCalculatorInput;
+    @FXML private Label lblStatusDataPath;
+
+    private ApplicationContext context;
+    private List<Button> navButtons;
+    private List<Label> navSectionLabels;
+    private boolean railCollapsed = false;
+
+    public void initializeContext(ApplicationContext context) {
+        this.context = context;
+        this.navButtons = List.of(
+                navOverview, navAccounts, navInventory,
+                navContra, navPayment, navReceipt, navJournal, navSales, navPurchase,
+                navGst, navReports, navBanking, navCompanyInfo, navDataExchange
+        );
+        this.navSectionLabels = List.of(secOverview, secMasters, secVouchers, secStatutory, secData);
+
+        LocalDate today = LocalDate.now();
+        FinancialYear fy = FinancialYear.forDate(today);
+        lblCurrentPeriod.setText(fy.formatPeriod());
+        lblCurrentDate.setText(today.format(FULL_DATE_FMT));
+        lblActiveDateBanner.setText("Date: " + today.format(BANNER_DATE_FMT));
+        btnCompanyFyPill.setText("No Company Selected  •  " + fy.getLabel());
+        lblStatusDataPath.setText("Data: " + context.getDefaultDataDirectory());
+        updateThemeButtonLabel(context.getThemeManager().getCurrentTheme());
+
+        registerGlobalShortcuts();
+        registerNavigationHotkeys();
+    }
+
+    private void registerGlobalShortcuts() {
+        ShortcutRegistry registry = context.getShortcutRegistry();
+        registry.registerGlobal(ShortcutKey.of(KeyCode.F1), "Select Company", this::onSelectCompanyAction);
+        registry.registerGlobal(ShortcutKey.alt(KeyCode.F1), "Shut Company", this::onShutCompanyAction);
+        registry.registerGlobal(ShortcutKey.of(KeyCode.F2), "Change Date", this::onChangeDateAction);
+        registry.registerGlobal(ShortcutKey.alt(KeyCode.F2), "Change Period", this::onChangePeriodAction);
+        registry.registerGlobal(ShortcutKey.of(KeyCode.F3), "Switch Company", this::onSwitchCompanyAction);
+        registry.registerGlobal(ShortcutKey.alt(KeyCode.F3), "Company Info", this::onCompanyInfoAction);
+
+        registry.registerGlobal(ShortcutKey.of(KeyCode.F4), "Contra", this::onContraVoucherAction);
+        registry.registerGlobal(ShortcutKey.of(KeyCode.F5), "Payment", this::onPaymentVoucherAction);
+        registry.registerGlobal(ShortcutKey.of(KeyCode.F6), "Receipt", this::onReceiptVoucherAction);
+        registry.registerGlobal(ShortcutKey.of(KeyCode.F7), "Journal", this::onJournalVoucherAction);
+        registry.registerGlobal(ShortcutKey.of(KeyCode.F8), "Sales", this::onSalesVoucherAction);
+        registry.registerGlobal(ShortcutKey.of(KeyCode.F9), "Purchase", this::onPurchaseVoucherAction);
+        registry.registerGlobal(ShortcutKey.ctrl(KeyCode.F8), "Credit Note", this::onCreditNoteAction);
+        registry.registerGlobal(ShortcutKey.ctrl(KeyCode.F9), "Debit Note", this::onDebitNoteAction);
+        registry.registerGlobal(ShortcutKey.alt(KeyCode.F7), "Stock Journal", this::onStockJournalAction);
+
+        registry.registerGlobal(ShortcutKey.of(KeyCode.F11), "Features", this::onFeaturesAction);
+        registry.registerGlobal(ShortcutKey.of(KeyCode.F12), "Settings", this::onConfigureAction);
+        registry.registerGlobal(ShortcutKey.alt(KeyCode.P), "Print", this::onPrintAction);
+        registry.registerGlobal(ShortcutKey.alt(KeyCode.E), "Export", this::onExportAction);
+
+        registry.registerGlobal(ShortcutKey.ctrl(KeyCode.K), "Quick Jump", this::focusQuickJump);
+        registry.registerGlobal(ShortcutKey.ctrl(KeyCode.B), "Toggle Sidebar", this::onToggleRailAction);
+        registry.registerGlobal(ShortcutKey.ctrl(KeyCode.TAB), "Next Tab", this::selectNextWorkspaceTab);
+        registry.registerGlobal(ShortcutKey.ctrl(KeyCode.N), "Toggle Calculator", this::toggleCalculator);
+        registry.registerGlobal(ShortcutKey.ctrl(KeyCode.M), "Return to Workspace", this::returnFromCalculator);
+        registry.registerGlobal(ShortcutKey.of(KeyCode.ESCAPE), "Back / Quit", this::handleEscape);
+    }
+
+    private void registerNavigationHotkeys() {
+        SingleKeyHotkeyHandler hotkeys = context.getSingleKeyHandler();
+        hotkeys.clear();
+        hotkeys.register('O', this::onOverviewClick);
+        hotkeys.register('A', this::onAccountsInfoClick);
+        hotkeys.register('I', this::onInventoryInfoClick);
+        hotkeys.register('G', this::onGstClick);
+        hotkeys.register('R', this::onReportsClick);
+        hotkeys.register('K', this::onBankingClick);
+        hotkeys.register('X', this::onImportAction);
+    }
+
+    private void focusQuickJump() {
+        Node currentFocus = rootPane.getScene() != null ? rootPane.getScene().getFocusOwner() : null;
+        if (currentFocus != null && currentFocus != txtQuickJump) {
+            context.getFocusStack().push(currentFocus);
+        }
+        txtQuickJump.requestFocus();
+        txtQuickJump.selectAll();
+    }
+
+    @FXML
+    private void onQuickJumpAction() {
+        String query = txtQuickJump.getText() == null ? "" : txtQuickJump.getText().trim().toLowerCase();
+        if (query.isEmpty()) {
+            return;
+        }
+        if (query.contains("sale")) onSalesVoucherAction();
+        else if (query.contains("purch")) onPurchaseVoucherAction();
+        else if (query.contains("pay")) onPaymentVoucherAction();
+        else if (query.contains("rec")) onReceiptVoucherAction();
+        else if (query.contains("con")) onContraVoucherAction();
+        else if (query.contains("jour")) onJournalVoucherAction();
+        else if (query.contains("acc") || query.contains("ledg")) onAccountsInfoClick();
+        else if (query.contains("inv") || query.contains("stock")) onInventoryInfoClick();
+        else if (query.contains("gst")) onGstClick();
+        else if (query.contains("rep") || query.contains("bal") || query.contains("trial")) onReportsClick();
+        else if (query.contains("bank") || query.contains("brs")) onBankingClick();
+        else if (query.contains("comp") || query.contains("back")) onCompanyInfoAction();
+        else openPlaceholderTab("Search: " + txtQuickJump.getText().trim(), "Quick Jump results will appear here.");
+        txtQuickJump.clear();
+    }
+
+    @FXML
+    private void onToggleRailAction() {
+        railCollapsed = !railCollapsed;
+        double targetWidth = railCollapsed ? 56 : 220;
+        navRail.setPrefWidth(targetWidth);
+        navRail.setMaxWidth(targetWidth);
+        for (Label sec : navSectionLabels) {
+            sec.setVisible(!railCollapsed);
+            sec.setManaged(!railCollapsed);
+        }
+        for (Button btn : navButtons) {
+            if (btn.getGraphic() instanceof javafx.scene.layout.HBox box && box.getChildren().size() >= 3) {
+                box.getChildren().get(1).setVisible(!railCollapsed);
+                box.getChildren().get(1).setManaged(!railCollapsed);
+                box.getChildren().get(2).setVisible(!railCollapsed);
+                box.getChildren().get(2).setManaged(!railCollapsed);
+            }
+        }
+    }
+
+    private void selectNextWorkspaceTab() {
+        int count = workspaceTabPane.getTabs().size();
+        if (count > 1) {
+            int next = (workspaceTabPane.getSelectionModel().getSelectedIndex() + 1) % count;
+            workspaceTabPane.getSelectionModel().select(next);
+        }
+    }
+
+    public void toggleCalculator() {
+        boolean opening = !calculatorPanel.isVisible();
+        if (opening) {
+            Node currentFocus = rootPane.getScene() != null ? rootPane.getScene().getFocusOwner() : null;
+            if (currentFocus != null && currentFocus != txtCalculatorInput) {
+                context.getFocusStack().push(currentFocus);
+            }
+            calculatorPanel.setVisible(true);
+            calculatorPanel.setManaged(true);
+            Platform.runLater(() -> txtCalculatorInput.requestFocus());
+        } else {
+            returnFromCalculator();
+        }
+    }
+
+    public void returnFromCalculator() {
+        calculatorPanel.setVisible(false);
+        calculatorPanel.setManaged(false);
+        FocusStack focusStack = context.getFocusStack();
+        if (!focusStack.popAndRestore()) {
+            workspaceTabPane.requestFocus();
+        }
+    }
+
+    @FXML
+    private void onEvaluateCalculator() {
+        String expr = txtCalculatorInput.getText();
+        if (expr == null || expr.isBlank()) {
+            return;
+        }
+        try {
+            BigDecimal result = CalculatorEvaluator.evaluate(expr);
+            txtCalculatorHistory.appendText(expr.trim() + " = " + IndianCurrencyFormatter.format(result) + "\n");
+            txtCalculatorInput.clear();
+        } catch (RuntimeException ex) {
+            txtCalculatorHistory.appendText(expr.trim() + " -> Error: " + ex.getMessage() + "\n");
+        }
+    }
+
+    @FXML
+    private void onClearCalculator() {
+        txtCalculatorHistory.clear();
+        txtCalculatorInput.clear();
+        txtCalculatorInput.requestFocus();
+    }
+
+    private void handleEscape() {
+        if (calculatorPanel.isVisible()) {
+            returnFromCalculator();
+            return;
+        }
+        if (txtQuickJump.isFocused()) {
+            txtQuickJump.clear();
+            context.getFocusStack().popAndRestore();
+            return;
+        }
+        Tab selected = workspaceTabPane.getSelectionModel().getSelectedItem();
+        if (selected != null && selected != tabOverview && selected.isClosable()) {
+            workspaceTabPane.getTabs().remove(selected);
+            return;
+        }
+        confirmExit();
+    }
+
+    private void confirmExit() {
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION, "Exit HisaboERP?", ButtonType.YES, ButtonType.NO);
+        confirm.setTitle("Exit HisaboERP");
+        confirm.setHeaderText(null);
+        Optional<ButtonType> result = confirm.showAndWait();
+        if (result.isPresent() && result.get() == ButtonType.YES) {
+            Platform.exit();
+        }
+    }
+
+    @FXML
+    private void onToggleThemeAction() {
+        Theme next = context.getThemeManager().toggleTheme();
+        updateThemeButtonLabel(next);
+    }
+
+    private void updateThemeButtonLabel(Theme theme) {
+        btnThemeToggle.setText(theme.getDisplayName());
+    }
+
+    private void setActiveNavButton(Button active) {
+        for (Button btn : navButtons) {
+            btn.getStyleClass().remove("nav-item-active");
+        }
+        if (active != null && !active.getStyleClass().contains("nav-item-active")) {
+            active.getStyleClass().add("nav-item-active");
+        }
+    }
+
+    private void openPlaceholderTab(String title, String description) {
+        for (Tab tab : workspaceTabPane.getTabs()) {
+            if (title.equals(tab.getText())) {
+                workspaceTabPane.getSelectionModel().select(tab);
+                lblBreadcrumb.setText("HisaboERP  /  " + title);
+                return;
+            }
+        }
+        VBox box = new VBox(8);
+        box.setStyle("-fx-padding: 16;");
+        VBox card = new VBox(8);
+        card.getStyleClass().add("surface-card");
+        Label heading = new Label(title);
+        heading.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
+        Label body = new Label(description);
+        body.getStyleClass().add("secondary-text");
+        card.getChildren().addAll(heading, body);
+        box.getChildren().add(card);
+
+        Tab tab = new Tab(title, box);
+        tab.setClosable(true);
+        workspaceTabPane.getTabs().add(tab);
+        workspaceTabPane.getSelectionModel().select(tab);
+        lblBreadcrumb.setText("HisaboERP  /  " + title);
+    }
+
+    @FXML private void onOverviewClick() {
+        setActiveNavButton(navOverview);
+        workspaceTabPane.getSelectionModel().select(tabOverview);
+        lblBreadcrumb.setText("HisaboERP  /  Overview");
+    }
+
+    @FXML private void onAccountsInfoClick() { setActiveNavButton(navAccounts); openPlaceholderTab("Accounts & Ledgers", "Manage Account Groups, Ledgers, Cost Centres, and Voucher Types (Phase 4)."); }
+    @FXML private void onInventoryInfoClick() { setActiveNavButton(navInventory); openPlaceholderTab("Inventory & HSN", "Manage Stock Groups, Categories, Units, Godowns, and HSN/SAC Stock Items (Phase 4)."); }
+    @FXML private void onGstClick() { setActiveNavButton(navGst); openPlaceholderTab("GST Returns", "GSTIN Validation, CGST/SGST/IGST Split, GSTR-1 & GSTR-3B Summaries (Phase 6)."); }
+    @FXML private void onReportsClick() { setActiveNavButton(navReports); openPlaceholderTab("Financial Reports", "Balance Sheet, Profit & Loss, Trial Balance, Day Book, and Ledger Statement (Phase 6)."); }
+    @FXML private void onBankingClick() { setActiveNavButton(navBanking); openPlaceholderTab("Banking & BRS", "Bank Reconciliation, Cheque Register, and Post-Dated Vouchers (Phase 6)."); }
+
+    @FXML private void onSelectCompanyAction() { openPlaceholderTab("Select Company (F1)", "Open or switch local .hisabo company databases (Phase 4)."); }
+    @FXML private void onShutCompanyAction() { openPlaceholderTab("Shut Company (Alt+F1)", "Close active company database cleanly (Phase 4)."); }
+    @FXML private void onChangeDateAction() { openPlaceholderTab("Working Date (F2)", "Change active voucher entry date."); }
+    @FXML private void onChangePeriodAction() { openPlaceholderTab("Financial Period (Alt+F2)", "Change active reporting financial period."); }
+    @FXML private void onSwitchCompanyAction() { openPlaceholderTab("Switch Company (F3)", "Switch between open companies (Phase 4)."); }
+    @FXML private void onCompanyInfoAction() { setActiveNavButton(navCompanyInfo); openPlaceholderTab("Company & Backup (Alt+F3)", "Create Company, Local .hbk Backup & Restore (Phase 4)."); }
+
+    @FXML private void onContraVoucherAction() { setActiveNavButton(navContra); openPlaceholderTab("Contra (F4)", "Cash & Bank transfer voucher entry (Phase 5)."); }
+    @FXML private void onPaymentVoucherAction() { setActiveNavButton(navPayment); openPlaceholderTab("Payment (F5)", "Payment voucher entry (Phase 5)."); }
+    @FXML private void onReceiptVoucherAction() { setActiveNavButton(navReceipt); openPlaceholderTab("Receipt (F6)", "Receipt voucher entry (Phase 5)."); }
+    @FXML private void onJournalVoucherAction() { setActiveNavButton(navJournal); openPlaceholderTab("Journal (F7)", "Adjustment journal voucher entry (Phase 5)."); }
+    @FXML private void onSalesVoucherAction() { setActiveNavButton(navSales); openPlaceholderTab("Sales Invoice (F8)", "GST Sales Invoice entry (Phase 5)."); }
+    @FXML private void onPurchaseVoucherAction() { setActiveNavButton(navPurchase); openPlaceholderTab("Purchase Bill (F9)", "GST Purchase Bill entry (Phase 5)."); }
+    @FXML private void onCreditNoteAction() { openPlaceholderTab("Credit Note (Ctrl+F8)", "Sales Return / Credit Note entry (Phase 5)."); }
+    @FXML private void onDebitNoteAction() { openPlaceholderTab("Debit Note (Ctrl+F9)", "Purchase Return / Debit Note entry (Phase 5)."); }
+    private void onStockJournalAction() { openPlaceholderTab("Stock Journal (Alt+F7)", "Inventory transfer / manufacturing journal (Phase 5)."); }
+
+    @FXML private void onFeaturesAction() { openPlaceholderTab("Company Features (F11)", "Accounting, Inventory, and Statutory GST configuration."); }
+    @FXML private void onConfigureAction() { openPlaceholderTab("Settings (F12)", "Data directory, keyboard, and display preferences."); }
+    @FXML private void onPrintAction() { openPlaceholderTab("Print Preview (Alt+P)", "Print & PDF Preview (Phase 6)."); }
+    @FXML private void onExportAction() { openPlaceholderTab("Export Data (Alt+E)", "Export PDF, Excel, and XML (Phase 6)."); }
+    @FXML private void onImportAction() { setActiveNavButton(navDataExchange); openPlaceholderTab("XML Migration & Sync", "Import/Export XML, localhost:9000 sync, and Step-by-Step Guide (Phase 6)."); }
+}

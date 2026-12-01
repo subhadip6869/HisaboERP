@@ -1,13 +1,15 @@
 package app.vercel.originsd.hisaboerp.app;
 
+import app.vercel.originsd.hisaboerp.features.gateway.presentation.MainShellController;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
-import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
-import org.kordamp.bootstrapfx.BootstrapFX;
 
+import java.io.IOException;
+import java.net.URL;
 import java.util.Locale;
 import java.util.logging.Logger;
 
@@ -20,6 +22,7 @@ public class HisaboApplication extends Application {
     public static final String APP_NAME = "HisaboERP";
     public static final String APP_VERSION = "1.0.0";
     public static final String VENDOR = "OriginSD";
+    private static final String MAIN_SHELL_FXML = "/app/vercel/originsd/hisaboerp/features/gateway/MainShell.fxml";
 
     private ApplicationContext context;
 
@@ -32,12 +35,23 @@ public class HisaboApplication extends Application {
     }
 
     @Override
-    public void start(Stage primaryStage) {
+    public void start(Stage primaryStage) throws IOException {
         Platform.setImplicitExit(true);
 
-        StackPane root = new StackPane(new Label(APP_NAME + " v" + APP_VERSION + " - " + VENDOR));
+        URL fxmlUrl = HisaboApplication.class.getResource(MAIN_SHELL_FXML);
+        if (fxmlUrl == null) {
+            throw new IllegalStateException("Missing FXML resource: " + MAIN_SHELL_FXML);
+        }
+
+        FXMLLoader loader = new FXMLLoader(fxmlUrl);
+        Parent root = loader.load();
+
+        MainShellController controller = loader.getController();
+        controller.initializeContext(context);
+
         Scene scene = new Scene(root, 1280, 800);
-        scene.getStylesheets().add(BootstrapFX.bootstrapFXStylesheet());
+        context.getThemeManager().attachScene(scene);
+        context.getKeymapEngine().install(scene);
 
         primaryStage.setTitle(APP_NAME + " - " + VENDOR);
         primaryStage.setMinWidth(1024);

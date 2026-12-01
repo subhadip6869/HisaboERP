@@ -1,6 +1,11 @@
 package app.vercel.originsd.hisaboerp.app;
 
 import app.vercel.originsd.hisaboerp.core.events.EventBus;
+import app.vercel.originsd.hisaboerp.core.keyboard.FocusStack;
+import app.vercel.originsd.hisaboerp.core.keyboard.ShortcutRegistry;
+import app.vercel.originsd.hisaboerp.core.keyboard.SingleKeyHotkeyHandler;
+import app.vercel.originsd.hisaboerp.core.keyboard.TallyKeymapEngine;
+import app.vercel.originsd.hisaboerp.core.theme.ThemeManager;
 
 import java.nio.file.Path;
 import java.util.Objects;
@@ -14,11 +19,30 @@ public final class ApplicationContext {
     private final AppPaths appPaths;
     private final AppConfigService configService;
     private final EventBus eventBus;
+    private final ThemeManager themeManager;
+    private final FocusStack focusStack;
+    private final ShortcutRegistry shortcutRegistry;
+    private final SingleKeyHotkeyHandler singleKeyHandler;
+    private final TallyKeymapEngine keymapEngine;
 
-    private ApplicationContext(AppPaths appPaths, AppConfigService configService, EventBus eventBus) {
+    private ApplicationContext(
+            AppPaths appPaths,
+            AppConfigService configService,
+            EventBus eventBus,
+            ThemeManager themeManager,
+            FocusStack focusStack,
+            ShortcutRegistry shortcutRegistry,
+            SingleKeyHotkeyHandler singleKeyHandler,
+            TallyKeymapEngine keymapEngine
+    ) {
         this.appPaths = Objects.requireNonNull(appPaths, "appPaths");
         this.configService = Objects.requireNonNull(configService, "configService");
         this.eventBus = Objects.requireNonNull(eventBus, "eventBus");
+        this.themeManager = Objects.requireNonNull(themeManager, "themeManager");
+        this.focusStack = Objects.requireNonNull(focusStack, "focusStack");
+        this.shortcutRegistry = Objects.requireNonNull(shortcutRegistry, "shortcutRegistry");
+        this.singleKeyHandler = Objects.requireNonNull(singleKeyHandler, "singleKeyHandler");
+        this.keymapEngine = Objects.requireNonNull(keymapEngine, "keymapEngine");
     }
 
     /**
@@ -29,7 +53,22 @@ public final class ApplicationContext {
         paths.ensureDirectoriesExist();
         AppConfigService config = new AppConfigService(paths);
         EventBus bus = new EventBus();
-        return new ApplicationContext(paths, config, bus);
+        ThemeManager themeManager = new ThemeManager(config);
+        FocusStack focusStack = new FocusStack();
+        ShortcutRegistry shortcutRegistry = new ShortcutRegistry();
+        SingleKeyHotkeyHandler singleKeyHandler = new SingleKeyHotkeyHandler();
+        TallyKeymapEngine keymapEngine = new TallyKeymapEngine(shortcutRegistry, singleKeyHandler, focusStack);
+
+        return new ApplicationContext(
+                paths,
+                config,
+                bus,
+                themeManager,
+                focusStack,
+                shortcutRegistry,
+                singleKeyHandler,
+                keymapEngine
+        );
     }
 
     public AppPaths getAppPaths() {
@@ -42,6 +81,26 @@ public final class ApplicationContext {
 
     public EventBus getEventBus() {
         return eventBus;
+    }
+
+    public ThemeManager getThemeManager() {
+        return themeManager;
+    }
+
+    public FocusStack getFocusStack() {
+        return focusStack;
+    }
+
+    public ShortcutRegistry getShortcutRegistry() {
+        return shortcutRegistry;
+    }
+
+    public SingleKeyHotkeyHandler getSingleKeyHandler() {
+        return singleKeyHandler;
+    }
+
+    public TallyKeymapEngine getKeymapEngine() {
+        return keymapEngine;
     }
 
     public Path getDefaultDataDirectory() {

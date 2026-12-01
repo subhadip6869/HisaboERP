@@ -34,14 +34,14 @@ class AppPathsTest {
         assertThat(paths.getDefaultCompanyDataDirectory()).isDirectory();
         assertThat(paths.getLogsDirectory()).isDirectory();
         assertThat(config.getCompanyDataDirectory()).isEqualTo(tempDir.resolve("data"));
-        assertThat(config.getTheme()).isEqualTo("tally-classic");
+        assertThat(config.getTheme()).isEqualTo("hisabo-light");
 
         Path customData = tempDir.resolve("custom-hisabo-data");
         config.setCompanyDataDirectory(customData);
-        config.setTheme("enterprise-dark");
+        config.setTheme("hisabo-dark");
 
         AppConfigService reloaded = new AppConfigService(paths);
         assertThat(reloaded.getCompanyDataDirectory()).isEqualTo(customData);
-        assertThat(reloaded.getTheme()).isEqualTo("enterprise-dark");
+        assertThat(reloaded.getTheme()).isEqualTo("hisabo-dark");
     }
 }
