@@ -42,6 +42,7 @@ jpackage --type exe `
          --vendor "OriginSD" `
          --copyright "Copyright OriginSD - Subhadip Dutta" `
          --app-version "$AppVersion" `
+         --install-dir "OriginSD\HisaboERP" `
          --icon "src/main/resources/app/vercel/originsd/hisaboerp/assets/icons/hisaboerp.ico" `
          --runtime-image $customJre `
          --input "target/jpackage-input" `

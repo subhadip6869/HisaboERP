@@ -42,6 +42,7 @@ jpackage --type "${PACKAGE_TYPE}" \
          --vendor "OriginSD" \
          --copyright "Copyright OriginSD - Subhadip Dutta" \
          --app-version "${APP_VERSION}" \
+         --install-dir "/opt/OriginSD" \
          --icon "src/main/resources/app/vercel/originsd/hisaboerp/assets/icons/hisaboerp.png" \
          --runtime-image "${CUSTOM_JRE}" \
          --input "target/jpackage-input" \

@@ -47,6 +47,7 @@ jpackage --type dmg \
          --vendor "OriginSD" \
          --copyright "Copyright OriginSD - Subhadip Dutta" \
          --app-version "${APP_VERSION}" \
+         --install-dir "/Applications/OriginSD" \
          --icon "target/hisaboerp.icns" \
          --runtime-image "${CUSTOM_JRE}" \
          --input "target/jpackage-input" \
