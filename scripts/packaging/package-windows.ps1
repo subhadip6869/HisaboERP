@@ -36,8 +36,8 @@ if (-not $mainJar) {
 }
 Copy-Item "target/$mainJar" "target/jpackage-input/$mainJar" -Force
 
-Write-Host "==> Packaging Windows MSI installer with WiX (v$AppVersion)..."
-jpackage --type msi `
+Write-Host "==> Packaging Windows EXE installer with WiX (v$AppVersion)..."
+jpackage --type exe `
          --name "HisaboERP" `
          --vendor "OriginSD" `
          --copyright "Copyright OriginSD - Subhadip Dutta" `
