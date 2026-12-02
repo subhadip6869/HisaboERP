@@ -204,7 +204,6 @@
                         <configuration>
                             <outputDirectory>${project.build.directory}/jpackage-input</outputDirectory>
                             <includeScope>runtime</includeScope>
-                            <excludeGroupIds>org.openjfx</excludeGroupIds>
                         </configuration>
                     </execution>
                 </executions>
