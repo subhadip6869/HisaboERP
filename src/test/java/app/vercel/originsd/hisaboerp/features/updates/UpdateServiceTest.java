@@ -1,5 +1,6 @@
 package app.vercel.originsd.hisaboerp.features.updates;
 
+import app.vercel.originsd.hisaboerp.features.updates.ReleaseInfo.LinuxPackageType;
 import app.vercel.originsd.hisaboerp.features.updates.ReleaseInfo.ReleaseAsset;
 import app.vercel.originsd.hisaboerp.features.updates.UpdateService.Status;
 import app.vercel.originsd.hisaboerp.features.updates.UpdateService.UpdateCheckResult;
@@ -172,5 +173,37 @@ class UpdateServiceTest {
         assertThat(linuxCmd.get(2))
                 .contains("pkexec dpkg -i")
                 .contains("rm -f");
+    }
+
+    @Test
+    void detectsDebianAndFedoraDistrosAndRejectsIncompatibleLinuxPackages() {
+        String ubuntuOsRelease = """
+                NAME="Ubuntu"
+                ID=ubuntu
+                ID_LIKE=debian
+                """;
+        String fedoraOsRelease = """
+                NAME="Fedora Linux"
+                ID=fedora
+                """;
+        String rockyOsRelease = """
+                NAME="Rocky Linux"
+                ID="rocky"
+                ID_LIKE="rhel centos fedora"
+                """;
+
+        assertThat(ReleaseInfo.detectLinuxPackageType(ubuntuOsRelease, false, false, false, false))
+                .isEqualTo(LinuxPackageType.DEB);
+        assertThat(ReleaseInfo.detectLinuxPackageType(fedoraOsRelease, false, false, false, false))
+                .isEqualTo(LinuxPackageType.RPM);
+        assertThat(ReleaseInfo.detectLinuxPackageType(rockyOsRelease, false, false, false, false))
+                .isEqualTo(LinuxPackageType.RPM);
+
+        ReleaseInfo onlyDeb = new ReleaseInfo(
+                "v1.1.0", "1.1.0", "v1.1.0", "", "", false, false,
+                List.of(new ReleaseAsset("hisaboerp_1.1.0-1_amd64.deb", "https://example.test/app.deb", 100))
+        );
+        assertThat(onlyDeb.findAssetForOs("Linux", "amd64", LinuxPackageType.RPM)).isEmpty();
+        assertThat(onlyDeb.findAssetForOs("Linux", "amd64", LinuxPackageType.DEB)).isPresent();
     }
 }
