@@ -22,6 +22,7 @@ import app.vercel.originsd.hisaboerp.features.inventory.presentation.InventoryMa
 import app.vercel.originsd.hisaboerp.features.io.presentation.DataExchangeController;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
 import app.vercel.originsd.hisaboerp.features.reports.presentation.ReportsController;
+import app.vercel.originsd.hisaboerp.features.updates.presentation.UpdateDialog;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.OpenVoucherForAlterEvent;
 import app.vercel.originsd.hisaboerp.features.vouchers.presentation.VoucherEntryController;
 import javafx.application.Platform;
@@ -563,6 +564,13 @@ public class MainShellController {
                     c.initializeContext(context);
                     lblStatusDataPath.setText("Data: " + context.getDefaultDataDirectory());
                 });
+    }
+
+    @FXML private void onCheckUpdatesAction() {
+        UpdateDialog.showAndWait(
+                context,
+                rootPane.getScene() != null ? rootPane.getScene().getWindow() : null
+        );
     }
     @FXML private void onPrintAction() { openReportsTab("Financial Reports", ReportType.TRIAL_BALANCE); }
     @FXML private void onExportAction() { onImportAction(); }

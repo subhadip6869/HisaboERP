@@ -1,7 +1,9 @@
 package app.vercel.originsd.hisaboerp.features.company.presentation;
 
 import app.vercel.originsd.hisaboerp.app.ApplicationContext;
+import app.vercel.originsd.hisaboerp.app.HisaboApplication;
 import app.vercel.originsd.hisaboerp.core.theme.Theme;
+import app.vercel.originsd.hisaboerp.features.updates.presentation.UpdateDialog;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
@@ -24,6 +26,7 @@ public class SettingsController {
     @FXML private Label lblConfigPath;
     @FXML private Label lblLogsPath;
     @FXML private Label lblStatus;
+    @FXML private Label lblAppVersion;
 
     private ApplicationContext context;
 
@@ -32,6 +35,9 @@ public class SettingsController {
         txtDataDir.setText(context.getDefaultDataDirectory().toString());
         lblConfigPath.setText(context.getAppPaths().getConfigFile().toString());
         lblLogsPath.setText(context.getAppPaths().getLogsDirectory().toString());
+        if (lblAppVersion != null) {
+            lblAppVersion.setText("Installed Version: v" + HisaboApplication.getAppVersion());
+        }
 
         cmbTheme.setItems(FXCollections.observableArrayList(Theme.values()));
         cmbTheme.setConverter(new StringConverter<>() {
@@ -75,5 +81,13 @@ public class SettingsController {
         } catch (Exception ex) {
             lblStatus.setText("Error saving settings: " + ex.getMessage());
         }
+    }
+
+    @FXML
+    private void onCheckForUpdates() {
+        UpdateDialog.showAndWait(
+                context,
+                txtDataDir.getScene() != null ? txtDataDir.getScene().getWindow() : null
+        );
     }
 }

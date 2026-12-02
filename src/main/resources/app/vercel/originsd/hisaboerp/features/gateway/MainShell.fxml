@@ -59,6 +59,9 @@
             <Button fx:id="btnSettings" text="Settings" styleClass="top-icon-btn" onAction="#onConfigureAction" focusTraversable="false">
                 <graphic><FontIcon iconLiteral="bi-gear" iconSize="13"/></graphic>
             </Button>
+            <Button fx:id="btnUpdates" text="Updates" styleClass="top-icon-btn" onAction="#onCheckUpdatesAction" focusTraversable="false">
+                <graphic><FontIcon iconLiteral="bi-cloud-arrow-down" iconSize="13"/></graphic>
+            </Button>
             <Button fx:id="btnThemeToggle" text="Origin Light" styleClass="top-icon-btn" onAction="#onToggleThemeAction" focusTraversable="false">
                 <graphic><FontIcon iconLiteral="bi-circle-half" iconSize="13"/></graphic>
             </Button>

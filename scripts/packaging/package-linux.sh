@@ -49,8 +49,10 @@ jpackage --type "${PACKAGE_TYPE}" \
          --main-jar "${MAIN_JAR}" \
          --main-class "app.vercel.originsd.hisaboerp.Launcher" \
          --java-options "-Dfile.encoding=UTF-8" \
+         --java-options "-Dhisaboerp.version=${APP_VERSION}" \
          --java-options "--add-opens=javafx.controls/com.sun.javafx.scene.control=ALL-UNNAMED" \
          --java-options "--add-opens=javafx.graphics/com.sun.javafx.application=ALL-UNNAMED" \
+         --linux-package-name "hisaboerp" \
          --linux-shortcut \
          --linux-menu-group "Office;Finance" \
          "${EXTRA_ARGS[@]}" \

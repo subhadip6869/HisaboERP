@@ -14,6 +14,7 @@ import java.io.InputStream;
 import java.net.URL;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.logging.Logger;
 
 /**
@@ -23,10 +24,12 @@ public class HisaboApplication extends Application {
 
     private static final Logger LOGGER = Logger.getLogger(HisaboApplication.class.getName());
     public static final String APP_NAME = "HisaboERP";
-    public static final String APP_VERSION = "1.0.0";
+    public static final String APP_VERSION = resolveAppVersion();
+    public static final String GITHUB_REPO = "subhadip6869/HisaboERP";
     public static final String VENDOR = "OriginSD";
     private static final String MAIN_SHELL_FXML = "/app/vercel/originsd/hisaboerp/features/gateway/MainShell.fxml";
     private static final String APP_ICON_PATH = "/app/vercel/originsd/hisaboerp/assets/icons/hisaboerp.png";
+    private static final String METADATA_PATH = "/app/vercel/originsd/hisaboerp/app-metadata.properties";
 
     private ApplicationContext context;
 
@@ -74,6 +77,36 @@ public class HisaboApplication extends Application {
             // Optional icon resource
         }
         return Optional.empty();
+    }
+
+    public static String getAppVersion() {
+        return APP_VERSION;
+    }
+
+    private static String resolveAppVersion() {
+        String sysProp = System.getProperty("hisaboerp.version");
+        if (sysProp != null && !sysProp.isBlank()) {
+            return sysProp.trim();
+        }
+        try (InputStream stream = HisaboApplication.class.getResourceAsStream(METADATA_PATH)) {
+            if (stream != null) {
+                Properties props = new Properties();
+                props.load(stream);
+                String propVersion = props.getProperty("app.version");
+                if (propVersion != null && !propVersion.isBlank() && !propVersion.contains("${")) {
+                    return propVersion.trim();
+                }
+            }
+        } catch (IOException ignored) {
+            // Fall back to manifest/default version
+        }
+        String implVersion = HisaboApplication.class.getPackage() != null
+                ? HisaboApplication.class.getPackage().getImplementationVersion()
+                : null;
+        if (implVersion != null && !implVersion.isBlank()) {
+            return implVersion.trim();
+        }
+        return "1.0.0";
     }
 
     @Override

@@ -50,6 +50,7 @@ jpackage --type exe `
          --main-jar "$mainJar" `
          --main-class "app.vercel.originsd.hisaboerp.Launcher" `
          --java-options "-Dfile.encoding=UTF-8" `
+         --java-options "-Dhisaboerp.version=$AppVersion" `
          --java-options "--add-opens=javafx.controls/com.sun.javafx.scene.control=ALL-UNNAMED" `
          --java-options "--add-opens=javafx.graphics/com.sun.javafx.application=ALL-UNNAMED" `
          --win-dir-chooser `
