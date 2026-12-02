@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$JlinkModules = "java.base,java.sql,java.xml,java.desktop,java.logging,java.naming,java.net.http"
+$JlinkModules = "java.base,java.sql,java.xml,java.desktop,java.logging,java.naming,java.net.http,java.management,java.scripting,jdk.unsupported,jdk.zipfs,jdk.crypto.ec"
 
 if (-not $SkipBuild) {
     Write-Host "==> Building JAR and copying runtime dependencies..."
@@ -48,6 +48,10 @@ jpackage --type exe `
          --input "target/jpackage-input" `
          --main-jar "$mainJar" `
          --main-class "app.vercel.originsd.hisaboerp.Launcher" `
+         --java-options "-Dfile.encoding=UTF-8" `
+         --java-options "--enable-native-access=ALL-UNNAMED" `
+         --java-options "--add-opens=javafx.controls/com.sun.javafx.scene.control=ALL-UNNAMED" `
+         --java-options "--add-opens=javafx.graphics/com.sun.javafx.application=ALL-UNNAMED" `
          --win-dir-chooser `
          --win-menu `
          --win-shortcut `
