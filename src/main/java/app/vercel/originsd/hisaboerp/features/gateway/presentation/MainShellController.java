@@ -141,6 +141,7 @@ public class MainShellController {
         context.getEventBus().subscribe(ActiveCompanyChangedEvent.class, this::onActiveCompanyChanged);
         context.getEventBus().subscribe(OpenVoucherForAlterEvent.class, this::onOpenVoucherForAlter);
         autoOpenLastCompany();
+        Platform.runLater(() -> rootPane.requestFocus());
     }
 
     private void onOpenVoucherForAlter(OpenVoucherForAlterEvent event) {

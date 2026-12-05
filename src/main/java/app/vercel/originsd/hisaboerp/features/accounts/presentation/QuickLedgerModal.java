@@ -4,6 +4,7 @@ import app.vercel.originsd.hisaboerp.app.ApplicationContext;
 import app.vercel.originsd.hisaboerp.app.HisaboApplication;
 import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
 import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMasterService;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.AccountGroup;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
@@ -57,10 +58,7 @@ public final class QuickLedgerModal {
         TextField txtName = new TextField();
         txtName.setPromptText("Ledger Name");
         ComboBox<AccountGroup> cmbGroup = new ComboBox<>(FXCollections.observableArrayList(service.listAllGroups()));
-        cmbGroup.setConverter(new StringConverter<>() {
-            @Override public String toString(AccountGroup g) { return g == null ? "" : g.name(); }
-            @Override public AccountGroup fromString(String s) { return null; }
-        });
+        SearchableComboBoxSupport.install(cmbGroup, g -> g.name() + " [" + g.nature().getDisplayName() + "]");
         if (!cmbGroup.getItems().isEmpty()) {
             cmbGroup.getSelectionModel().selectFirst();
         }
@@ -86,11 +84,18 @@ public final class QuickLedgerModal {
 
         Runnable saveAction = () -> {
             try {
-                AccountGroup g = cmbGroup.getValue();
-                if (g == null) {
-                    lblError.setText("Select an Account Group.");
+                Optional<AccountGroup> groupOpt = SearchableComboBoxSupport.requireValidSelection(cmbGroup);
+                if (groupOpt.isEmpty()) {
+                    lblError.setText("Select a valid Account Group from the list.");
+                    cmbGroup.requestFocus();
                     return;
                 }
+                if (cmbDrCr.getValue() == null) {
+                    lblError.setText("Select Dr or Cr.");
+                    cmbDrCr.requestFocus();
+                    return;
+                }
+                AccountGroup g = groupOpt.get();
                 Ledger created = service.createLedger(
                         txtName.getText(),
                         g.id(),

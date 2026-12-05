@@ -4,6 +4,7 @@ import javafx.event.EventHandler;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
@@ -50,7 +51,7 @@ public final class TallyKeymapEngine {
         }
 
         Node focusOwner = scene.getFocusOwner();
-        boolean isTypingInText = focusOwner instanceof TextInputControl;
+        boolean isTypingInText = isTypingInput(focusOwner);
 
         if (event.getCode() == KeyCode.ENTER && !event.isAltDown() && !event.isControlDown() && !event.isShiftDown()) {
             if (shouldAdvanceFocusOnEnter(focusOwner)) {
@@ -69,6 +70,20 @@ public final class TallyKeymapEngine {
                 event.consume();
             }
         }
+    }
+
+    static boolean isTypingInput(Node focusOwner) {
+        Node current = focusOwner;
+        while (current != null) {
+            if (current instanceof TextInputControl) {
+                return true;
+            }
+            if (current instanceof ComboBox<?> cb && cb.isEditable()) {
+                return true;
+            }
+            current = current.getParent();
+        }
+        return false;
     }
 
     private boolean shouldAdvanceFocusOnEnter(Node focusOwner) {

@@ -4,6 +4,7 @@ import app.vercel.originsd.hisaboerp.app.ApplicationContext;
 import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 import app.vercel.originsd.hisaboerp.features.accounts.presentation.QuickLedgerModal;
@@ -105,17 +106,8 @@ public class VoucherEntryController {
             @Override public DrCr fromString(String s) { return null; }
         });
 
-        cmbLedger.setConverter(new StringConverter<>() {
-            @Override public String toString(Ledger l) { return l == null ? "" : l.name() + " (" + l.groupName() + ")"; }
-            @Override public Ledger fromString(String s) { return null; }
-        });
-
-        cmbStockItem.setConverter(new StringConverter<>() {
-            @Override public String toString(StockItem i) {
-                return i == null ? "" : i.name() + " [GST " + MoneyUtils.scaleDisplay(i.gstRate()) + "%]";
-            }
-            @Override public StockItem fromString(String s) { return null; }
-        });
+        SearchableComboBoxSupport.install(cmbLedger, l -> l.name() + " (" + l.groupName() + ")");
+        SearchableComboBoxSupport.install(cmbStockItem, i -> i.name() + " [GST " + MoneyUtils.scaleDisplay(i.gstRate()) + "%]");
 
         colDrCr.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().entryType().getLabel()));
         colLedger.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().ledgerName()));
@@ -240,15 +232,15 @@ public class VoucherEntryController {
                         .filter(l -> ContraVoucherStrategy.CASH_BANK_GROUPS.contains(l.groupName()))
                         .toList();
             }
-            cmbLedger.setItems(FXCollections.observableArrayList(ledgers));
-            if (!ledgers.isEmpty()) {
+            SearchableComboBoxSupport.setItems(cmbLedger, ledgers);
+            if (!ledgers.isEmpty() && cmbLedger.getValue() == null) {
                 cmbLedger.getSelectionModel().selectFirst();
             }
         });
         context.createInventoryMasterService().ifPresent(invService -> {
             List<StockItem> items = invService.listActiveItems();
-            cmbStockItem.setItems(FXCollections.observableArrayList(items));
-            if (!items.isEmpty()) {
+            SearchableComboBoxSupport.setItems(cmbStockItem, items);
+            if (!items.isEmpty() && cmbStockItem.getValue() == null) {
                 cmbStockItem.getSelectionModel().selectFirst();
             }
         });
@@ -274,11 +266,13 @@ public class VoucherEntryController {
 
     @FXML
     private void onAddInventoryLine() {
-        StockItem item = cmbStockItem.getValue();
-        if (item == null) {
-            lblStatus.setText("Select a Stock Item first.");
+        Optional<StockItem> itemOpt = SearchableComboBoxSupport.requireValidSelection(cmbStockItem);
+        if (itemOpt.isEmpty()) {
+            lblStatus.setText("Select a valid Stock Item from the list.");
+            cmbStockItem.requestFocus();
             return;
         }
+        StockItem item = itemOpt.get();
         try {
             BigDecimal qty = MoneyUtils.of(txtItemQty.getText());
             BigDecimal rate = MoneyUtils.of(txtItemRate.getText());
@@ -318,11 +312,18 @@ public class VoucherEntryController {
 
     @FXML
     private void onAddLine() {
-        Ledger ledger = cmbLedger.getValue();
-        if (ledger == null) {
-            lblStatus.setText("Select a Ledger first.");
+        Optional<Ledger> ledgerOpt = SearchableComboBoxSupport.requireValidSelection(cmbLedger);
+        if (ledgerOpt.isEmpty()) {
+            lblStatus.setText("Select a valid Ledger from the list.");
+            cmbLedger.requestFocus();
             return;
         }
+        if (cmbDrCr.getValue() == null) {
+            lblStatus.setText("Select Dr or Cr.");
+            cmbDrCr.requestFocus();
+            return;
+        }
+        Ledger ledger = ledgerOpt.get();
         try {
             BigDecimal amount = MoneyUtils.of(txtAmount.getText());
             if (!MoneyUtils.isPositive(amount)) {

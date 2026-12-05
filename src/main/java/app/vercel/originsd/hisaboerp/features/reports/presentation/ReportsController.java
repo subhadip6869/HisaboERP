@@ -4,6 +4,7 @@ import app.vercel.originsd.hisaboerp.app.ApplicationContext;
 import app.vercel.originsd.hisaboerp.core.accounting.FinancialYear;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.io.application.ExcelReportExporter;
 import app.vercel.originsd.hisaboerp.features.io.application.PdfReportExporter;
@@ -68,12 +69,9 @@ public class ReportsController {
         dpFrom.setValue(fy.getStartDate());
         dpTo.setValue(fy.getEndDate());
 
-        cmbLedger.setConverter(new StringConverter<>() {
-            @Override public String toString(Ledger l) { return l == null ? "" : l.name(); }
-            @Override public Ledger fromString(String s) { return null; }
-        });
+        SearchableComboBoxSupport.install(cmbLedger, l -> l.name() + " (" + l.groupName() + ")");
         context.createAccountMasterService().ifPresent(acct -> {
-            cmbLedger.setItems(FXCollections.observableArrayList(acct.listActiveLedgers()));
+            SearchableComboBoxSupport.setItems(cmbLedger, acct.listActiveLedgers());
             if (!cmbLedger.getItems().isEmpty()) {
                 cmbLedger.getSelectionModel().selectFirst();
             }

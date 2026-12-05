@@ -4,6 +4,7 @@ import app.vercel.originsd.hisaboerp.app.ApplicationContext;
 import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
 import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMasterService;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.AccountGroup;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
@@ -61,17 +62,7 @@ public class AccountsMasterController {
         cmbDrCr.setItems(FXCollections.observableArrayList(DrCr.DR, DrCr.CR));
         cmbDrCr.getSelectionModel().select(DrCr.DR);
 
-        cmbGroup.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(AccountGroup g) {
-                return g == null ? "" : g.name();
-            }
-
-            @Override
-            public AccountGroup fromString(String s) {
-                return null;
-            }
-        });
+        SearchableComboBoxSupport.install(cmbGroup, g -> g.name() + " [" + g.nature().getDisplayName() + "]");
 
         cmbGroup.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
             if (newVal != null) {
@@ -93,7 +84,7 @@ public class AccountsMasterController {
         }
         AccountMasterService service = serviceOpt.get();
         List<AccountGroup> groups = service.listAllGroups();
-        cmbGroup.setItems(FXCollections.observableArrayList(groups));
+        SearchableComboBoxSupport.setItems(cmbGroup, groups);
         if (!groups.isEmpty() && cmbGroup.getSelectionModel().isEmpty()) {
             cmbGroup.getSelectionModel().selectFirst();
         }
@@ -171,9 +162,16 @@ public class AccountsMasterController {
             lblStatus.setText("Open or create a company first (F1 or Alt+F3).");
             return;
         }
-        AccountGroup group = cmbGroup.getValue();
-        if (group == null) {
-            lblStatus.setText("Select an Account Group.");
+        Optional<AccountGroup> groupOpt = SearchableComboBoxSupport.requireValidSelection(cmbGroup);
+        if (groupOpt.isEmpty()) {
+            lblStatus.setText("Select a valid Account Group from the list.");
+            cmbGroup.requestFocus();
+            return;
+        }
+        AccountGroup group = groupOpt.get();
+        if (cmbDrCr.getValue() == null) {
+            lblStatus.setText("Select Dr or Cr balance type.");
+            cmbDrCr.requestFocus();
             return;
         }
         try {

@@ -3,6 +3,7 @@ package app.vercel.originsd.hisaboerp.features.inventory.presentation;
 import app.vercel.originsd.hisaboerp.app.ApplicationContext;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
 import app.vercel.originsd.hisaboerp.features.inventory.application.InventoryMasterService;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.GstTaxability;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItem;
@@ -58,10 +59,7 @@ public class InventoryMasterController {
         colValue.setCellValueFactory(c -> new SimpleStringProperty(IndianCurrencyFormatter.format(c.getValue().currentValue())));
         colValue.getStyleClass().add("money-cell");
 
-        cmbUnit.setConverter(new StringConverter<>() {
-            @Override public String toString(UnitOfMeasure u) { return u == null ? "" : u.symbol() + " (" + u.formalName() + ")"; }
-            @Override public UnitOfMeasure fromString(String s) { return null; }
-        });
+        SearchableComboBoxSupport.install(cmbUnit, u -> u.symbol() + " (" + u.formalName() + ")");
 
         onRefresh();
     }
@@ -76,7 +74,7 @@ public class InventoryMasterController {
         }
         InventoryMasterService service = serviceOpt.get();
         List<UnitOfMeasure> units = service.listUnits();
-        cmbUnit.setItems(FXCollections.observableArrayList(units));
+        SearchableComboBoxSupport.setItems(cmbUnit, units);
         if (!units.isEmpty() && cmbUnit.getSelectionModel().isEmpty()) {
             cmbUnit.getSelectionModel().selectFirst();
         }
@@ -150,11 +148,13 @@ public class InventoryMasterController {
             lblStatus.setText("Open or create a company first (F1 or Alt+F3).");
             return;
         }
-        UnitOfMeasure unit = cmbUnit.getValue();
-        if (unit == null) {
-            lblStatus.setText("Select a Unit of Measure.");
+        Optional<UnitOfMeasure> unitOpt = SearchableComboBoxSupport.requireValidSelection(cmbUnit);
+        if (unitOpt.isEmpty()) {
+            lblStatus.setText("Select a valid Unit of Measure from the list.");
+            cmbUnit.requestFocus();
             return;
         }
+        UnitOfMeasure unit = unitOpt.get();
         try {
             if (editingItem != null) {
                 StockItem updated = serviceOpt.get().updateStockItem(

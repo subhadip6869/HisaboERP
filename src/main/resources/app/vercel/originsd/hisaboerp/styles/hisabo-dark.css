@@ -285,6 +285,12 @@
     -fx-background-color: #CBD5E1;
 }
 
+.combo-box-base:editable > .text-field {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 2px 4px;
+}
+
 .combo-box-popup .list-view {
     -fx-background-color: #111827;
     -fx-border-color: #334155;

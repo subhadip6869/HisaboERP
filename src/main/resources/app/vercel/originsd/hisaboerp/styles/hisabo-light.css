@@ -262,6 +262,12 @@
     -fx-background-radius: 4px;
 }
 
+.combo-box-base:editable > .text-field {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 2px 4px;
+}
+
 /* Focused Form Controls (High-visibility soft amber fill) */
 .text-field,
 .combo-box-base,
