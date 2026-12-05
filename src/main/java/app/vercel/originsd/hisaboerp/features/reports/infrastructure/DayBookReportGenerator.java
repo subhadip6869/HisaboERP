@@ -40,7 +40,7 @@ public final class DayBookReportGenerator implements FinancialReportGenerator {
 
         for (Voucher v : vouchers) {
             String particulars = v.voucherDate() + "  #" + v.voucherNumber()
-                    + (v.narration() != null && !v.narration().isBlank() ? " — " + v.narration() : "");
+                    + (v.narration() != null && !v.narration().isBlank() ? " - " + v.narration() : "");
             BigDecimal amt = v.status() == VoucherStatus.CANCELLED ? MoneyUtils.ZERO : v.totalAmount();
             total = MoneyUtils.add(total, amt);
             rows.add(new ReportRow(

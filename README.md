@@ -25,8 +25,8 @@
 
 ---
 
-- **Lead Developer**: Subhadip Dutta — [github.com/subhadip6869](https://github.com/subhadip6869)
-- **Organization**: [OriginSD](https://originsd.vercel.app) — Bankura, West Bengal, India
+- **Lead Developer**: Subhadip Dutta - [github.com/subhadip6869](https://github.com/subhadip6869)
+- **Organization**: [OriginSD](https://originsd.vercel.app) - Bankura, West Bengal, India
 - **Default Locale**: `en-IN` (`₹`, Indian numbering `12,34,567.00`, April 1 – March 31 Financial Year, CGST/SGST/IGST)
 
 ## Key Features

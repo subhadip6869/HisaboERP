@@ -87,7 +87,7 @@ public final class LedgerStatementReportGenerator implements FinancialReportGene
                         totalCr = MoneyUtils.add(totalCr, cr);
 
                         String particulars = rs.getString("voucher_date") + "  #" + rs.getString("voucher_number")
-                                + (rs.getString("narration") != null ? " — " + rs.getString("narration") : "");
+                                + (rs.getString("narration") != null ? " - " + rs.getString("narration") : "");
                         rows.add(new ReportRow(particulars, rs.getString("voucher_type_code"),
                                 dr, cr, rs.getLong("voucher_id"), DrillDownTarget.VOUCHER));
                     }

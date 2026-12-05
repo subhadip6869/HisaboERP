@@ -39,7 +39,7 @@ public final class UpdateDialog {
         String currentVersion = HisaboApplication.getAppVersion();
 
         Dialog<Void> dialog = new Dialog<>();
-        dialog.setTitle("Check for Updates — " + HisaboApplication.APP_NAME);
+        dialog.setTitle("Check for Updates - " + HisaboApplication.APP_NAME);
         if (owner != null) {
             dialog.initOwner(owner);
         }
