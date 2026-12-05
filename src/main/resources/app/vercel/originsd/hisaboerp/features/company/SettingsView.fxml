@@ -54,7 +54,7 @@
         <Label text="Software Updates" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
         <Separator/>
         <HBox alignment="CENTER_LEFT" spacing="12">
-            <Label fx:id="lblAppVersion" text="Installed Version: v1.0.0" styleClass="secondary-text" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+            <Label fx:id="lblAppVersion" text="Installed Version:" styleClass="secondary-text" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
             <Button text="Check for Updates..." styleClass="brand-primary-btn" onAction="#onCheckForUpdates"/>
         </HBox>
     </VBox>

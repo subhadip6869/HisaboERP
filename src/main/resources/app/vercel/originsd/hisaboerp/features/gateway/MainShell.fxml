@@ -307,7 +307,7 @@
                 <Separator orientation="VERTICAL"/>
                 <Label fx:id="lblStatusDataPath" text="Data: ..."/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Label text="HisaboERP v1.0.0  •  OriginSD (originsd.vercel.app)" style="-fx-font-weight: bold;"/>
+                <Label fx:id="lblFooterBrand" text="HisaboERP" style="-fx-font-weight: bold;"/>
             </HBox>
         </VBox>
     </bottom>

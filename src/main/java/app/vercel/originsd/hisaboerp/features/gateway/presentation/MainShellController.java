@@ -1,6 +1,7 @@
 package app.vercel.originsd.hisaboerp.features.gateway.presentation;
 
 import app.vercel.originsd.hisaboerp.app.ApplicationContext;
+import app.vercel.originsd.hisaboerp.app.HisaboApplication;
 import app.vercel.originsd.hisaboerp.core.accounting.FinancialYear;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.keyboard.CalculatorEvaluator;
@@ -104,6 +105,7 @@ public class MainShellController {
     @FXML private TextArea txtCalculatorHistory;
     @FXML private TextField txtCalculatorInput;
     @FXML private Label lblStatusDataPath;
+    @FXML private Label lblFooterBrand;
 
     private ApplicationContext context;
     private List<Button> navButtons;
@@ -134,6 +136,10 @@ public class MainShellController {
         lblActiveDateBanner.setText("Date: " + today.format(BANNER_DATE_FMT));
         btnCompanyFyPill.setText("No Company Selected  •  " + fy.getLabel());
         lblStatusDataPath.setText("Data: " + context.getDefaultDataDirectory());
+        if (lblFooterBrand != null) {
+            lblFooterBrand.setText(HisaboApplication.APP_NAME + " v" + HisaboApplication.getAppVersion()
+                    + "  •  " + HisaboApplication.VENDOR + " (originsd.vercel.app)");
+        }
         updateThemeButtonLabel(context.getThemeManager().getCurrentTheme());
 
         registerGlobalShortcuts();
