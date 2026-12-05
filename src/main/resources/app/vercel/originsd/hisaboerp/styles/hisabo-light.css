@@ -14,6 +14,23 @@
     -fx-text-fill: #0F172A;
 }
 
+.ikonli-font-icon {
+    -fx-icon-color: #334155;
+}
+
+.top-icon-btn .ikonli-font-icon,
+.company-fy-pill .ikonli-font-icon {
+    -fx-icon-color: #0F172A;
+}
+
+.top-icon-btn:disabled .ikonli-font-icon {
+    -fx-icon-color: #94A3B8;
+}
+
+.brand-primary-btn .ikonli-font-icon {
+    -fx-icon-color: #FFFFFF;
+}
+
 /* 1. Top Command Header (40px) */
 .top-command-header {
     -fx-background-color: #FFFFFF;
