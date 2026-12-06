@@ -2,6 +2,7 @@ package app.vercel.originsd.hisaboerp.features.io.presentation;
 
 import app.vercel.originsd.hisaboerp.app.ApplicationContext;
 import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMasterService;
+import app.vercel.originsd.hisaboerp.features.inventory.application.InventoryMasterService;
 import app.vercel.originsd.hisaboerp.features.io.application.LocalXmlSyncClient;
 import app.vercel.originsd.hisaboerp.features.io.application.XmlDataExchangeService;
 import app.vercel.originsd.hisaboerp.features.io.application.XmlDataExchangeService.ImportSummary;
@@ -70,8 +71,31 @@ public class DataExchangeController {
     }
 
     @FXML
+    private void onImportAuto() {
+        Optional<AccountMasterService> acctOpt = context.createAccountMasterService();
+        Optional<InventoryMasterService> invOpt = context.createInventoryMasterService();
+        Optional<VoucherService> vchOpt = context.createVoucherService();
+        if (acctOpt.isEmpty() || vchOpt.isEmpty()) {
+            txtLog.appendText("Open or create a company first (F1).\n");
+            return;
+        }
+        File file = pickXmlFile("Select Tally / HisaboERP XML File", false);
+        if (file == null) return;
+        try {
+            ImportSummary summary = XmlDataExchangeService.importAutoXml(
+                    file.toPath(), acctOpt.get(), invOpt.orElse(null), vchOpt.get());
+            txtLog.appendText("Auto XML Import: " + summary.importedCount() + " imported, "
+                    + summary.skippedCount() + " skipped.\n");
+            summary.logs().forEach(l -> txtLog.appendText("  " + l + "\n"));
+        } catch (Exception ex) {
+            txtLog.appendText("Import error: " + ex.getMessage() + "\n");
+        }
+    }
+
+    @FXML
     private void onImportMasters() {
         Optional<AccountMasterService> acctOpt = context.createAccountMasterService();
+        Optional<InventoryMasterService> invOpt = context.createInventoryMasterService();
         if (acctOpt.isEmpty()) {
             txtLog.appendText("Open or create a company first (F1).\n");
             return;
@@ -79,7 +103,8 @@ public class DataExchangeController {
         File file = pickXmlFile("Select Master.xml", false);
         if (file == null) return;
         try {
-            ImportSummary summary = XmlDataExchangeService.importMastersXml(file.toPath(), acctOpt.get());
+            ImportSummary summary = XmlDataExchangeService.importMastersXml(
+                    file.toPath(), acctOpt.get(), invOpt.orElse(null));
             txtLog.appendText("Master.xml Import: " + summary.importedCount() + " imported, "
                     + summary.skippedCount() + " skipped.\n");
             summary.logs().forEach(l -> txtLog.appendText("  " + l + "\n"));
@@ -91,6 +116,7 @@ public class DataExchangeController {
     @FXML
     private void onImportDayBook() {
         Optional<AccountMasterService> acctOpt = context.createAccountMasterService();
+        Optional<InventoryMasterService> invOpt = context.createInventoryMasterService();
         Optional<VoucherService> vchOpt = context.createVoucherService();
         if (acctOpt.isEmpty() || vchOpt.isEmpty()) {
             txtLog.appendText("Open or create a company first (F1).\n");
@@ -99,7 +125,8 @@ public class DataExchangeController {
         File file = pickXmlFile("Select DayBook.xml", false);
         if (file == null) return;
         try {
-            ImportSummary summary = XmlDataExchangeService.importDayBookXml(file.toPath(), acctOpt.get(), vchOpt.get());
+            ImportSummary summary = XmlDataExchangeService.importDayBookXml(
+                    file.toPath(), acctOpt.get(), invOpt.orElse(null), vchOpt.get());
             txtLog.appendText("DayBook.xml Import: " + summary.importedCount() + " imported, "
                     + summary.skippedCount() + " skipped.\n");
             summary.logs().forEach(l -> txtLog.appendText("  " + l + "\n"));

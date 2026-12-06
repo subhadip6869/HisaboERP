@@ -22,10 +22,11 @@
         <Tab text="XML Import / Export &amp; Local Sync">
             <VBox spacing="12" style="-fx-padding: 14;">
                 <VBox styleClass="surface-card" spacing="8">
-                    <Label text="1. Import XML Data into Active Company (Import Master.xml first, then DayBook.xml)" style="-fx-font-weight: bold;"/>
+                    <Label text="1. Import XML Data into Active Company (Tally ERP 9 / TallyPrime / HisaboERP)" style="-fx-font-weight: bold;"/>
                     <HBox spacing="8" alignment="CENTER_LEFT">
-                        <Button text="Import Master.xml..." styleClass="brand-primary-btn" onAction="#onImportMasters"/>
-                        <Button text="Import DayBook.xml..." styleClass="brand-primary-btn" onAction="#onImportDayBook"/>
+                        <Button text="Smart Auto-Import XML..." styleClass="brand-primary-btn" onAction="#onImportAuto"/>
+                        <Button text="Import Master.xml..." styleClass="top-icon-btn" onAction="#onImportMasters"/>
+                        <Button text="Import DayBook.xml..." styleClass="top-icon-btn" onAction="#onImportDayBook"/>
                     </HBox>
                 </VBox>
 

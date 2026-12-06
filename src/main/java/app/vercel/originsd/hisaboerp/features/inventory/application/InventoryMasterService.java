@@ -51,6 +51,33 @@ public final class InventoryMasterService {
         return repository.findAllActiveItems();
     }
 
+    public UnitOfMeasure getOrCreateUnit(String symbol, String formalName, String uqcCode, int decimalPlaces) {
+        if (symbol == null || symbol.isBlank()) {
+            throw new AccountingValidationException("Unit symbol must not be blank.");
+        }
+        String trimmed = symbol.trim();
+        return repository.findAllUnits().stream()
+                .filter(u -> u.symbol().equalsIgnoreCase(trimmed))
+                .findFirst()
+                .orElseGet(() -> repository.createUnit(
+                        trimmed,
+                        formalName == null || formalName.isBlank() ? trimmed : formalName.trim(),
+                        uqcCode == null || uqcCode.isBlank() ? "OTH" : uqcCode.trim(),
+                        Math.max(0, decimalPlaces)
+                ));
+    }
+
+    public StockGroup getOrCreateStockGroup(String name, Long parentId) {
+        if (name == null || name.isBlank()) {
+            throw new AccountingValidationException("Stock Group name must not be blank.");
+        }
+        String trimmed = name.trim();
+        return repository.findAllStockGroups().stream()
+                .filter(g -> g.name().equalsIgnoreCase(trimmed))
+                .findFirst()
+                .orElseGet(() -> repository.createStockGroup(trimmed, parentId));
+    }
+
     public StockItem createStockItem(
             String name,
             Long stockGroupId,

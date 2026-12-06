@@ -15,6 +15,7 @@ import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.SqliteLedg
 import app.vercel.originsd.hisaboerp.features.company.application.ActiveCompanySession;
 import app.vercel.originsd.hisaboerp.features.company.application.CompanyService;
 import app.vercel.originsd.hisaboerp.features.company.infrastructure.SqliteCompanyRepository;
+import app.vercel.originsd.hisaboerp.features.inventory.application.InventoryMasterService;
 import app.vercel.originsd.hisaboerp.features.inventory.infrastructure.SqliteStockItemRepository;
 import app.vercel.originsd.hisaboerp.features.io.application.ExcelReportExporter;
 import app.vercel.originsd.hisaboerp.features.io.application.PdfReportExporter;
@@ -165,6 +166,203 @@ class XmlAndReportExportTest {
         assertThat(vchSummary.importedCount()).isEqualTo(1);
         assertThat(targetLedgerRepo.findByName("Local Sales").orElseThrow().currentBalance())
                 .isEqualByComparingTo("25000.0000");
+
+        companyService.shutActiveCompany();
+    }
+
+    @Test
+    void importsTallyUtf16MasterXmlWithCustomSubGroupsAndSpecialChars() throws Exception {
+        AppPaths paths = new AppPaths(tempDir.resolve("tally-test"));
+        paths.ensureDirectoriesExist();
+        CompanyService companyService = new CompanyService(
+                new AppConfigService(paths),
+                new SqliteCompanyRepository(),
+                new DefaultCompanySeeder(),
+                new EventBus()
+        );
+        ActiveCompanySession session = companyService.createCompany(
+                "Tally Import Co", "West Bengal", "19", null, LocalDate.of(2026, 4, 1));
+        SqliteLedgerRepository ledgerRepo = new SqliteLedgerRepository(session.getTransactionManager());
+        AccountMasterService acct = new AccountMasterService(
+                new SqliteAccountGroupRepository(session.getTransactionManager()),
+                ledgerRepo, ledgerRepo,
+                session.getTransactionManager(),
+                session.getAuditLogService()
+        );
+
+        String tallyXml = """
+                <ENVELOPE>
+                 <HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>
+                 <BODY>
+                  <IMPORTDATA>
+                   <REQUESTDATA>
+                    <TALLYMESSAGE xmlns:UDF="TallyUDF">
+                     <GROUP NAME="Capital Increase" RESERVEDNAME="">
+                      <PARENT>Capital Account</PARENT>
+                      <LANGUAGENAME.LIST><NAME.LIST TYPE="String"><NAME>Capital Increase</NAME></NAME.LIST></LANGUAGENAME.LIST>
+                     </GROUP>
+                    </TALLYMESSAGE>
+                    <TALLYMESSAGE xmlns:UDF="TallyUDF">
+                     <LEDGER NAME="Bank Ch.&#4;" RESERVEDNAME="">
+                      <PARENT>Capital Increase</PARENT>
+                      <OPENINGBALANCE>-450.59</OPENINGBALANCE>
+                      <LANGUAGENAME.LIST><NAME.LIST TYPE="String"><NAME>Bank Ch.</NAME></NAME.LIST></LANGUAGENAME.LIST>
+                     </LEDGER>
+                    </TALLYMESSAGE>
+                    <TALLYMESSAGE xmlns:UDF="TallyUDF">
+                     <LEDGER NAME="Profit &amp; Loss A/c" RESERVEDNAME="Profit &amp; Loss A/c">
+                      <PARENT/>
+                     </LEDGER>
+                    </TALLYMESSAGE>
+                    <TALLYMESSAGE xmlns:UDF="TallyUDF">
+                     <LEDGER NAME="T.V LG 24&quot;" RESERVEDNAME="">
+                      <PARENT>Fixed Assets</PARENT>
+                      <OPENINGBALANCE>-6042.00</OPENINGBALANCE>
+                     </LEDGER>
+                    </TALLYMESSAGE>
+                   </REQUESTDATA>
+                  </IMPORTDATA>
+                 </BODY>
+                </ENVELOPE>
+                """;
+
+        Path utf16Xml = tempDir.resolve("TallyMasterUtf16.xml");
+        byte[] bom = new byte[]{(byte) 0xFF, (byte) 0xFE};
+        byte[] content = tallyXml.getBytes(java.nio.charset.StandardCharsets.UTF_16LE);
+        byte[] combined = new byte[bom.length + content.length];
+        System.arraycopy(bom, 0, combined, 0, bom.length);
+        System.arraycopy(content, 0, combined, bom.length, content.length);
+        Files.write(utf16Xml, combined);
+
+        ImportSummary summary = XmlDataExchangeService.importMastersXml(utf16Xml, acct);
+        assertThat(summary.importedCount()).isEqualTo(3); // 1 custom group + 2 new ledgers
+        assertThat(acct.listAllGroups().stream().anyMatch(g -> g.name().equals("Capital Increase"))).isTrue();
+        Ledger bankCh = ledgerRepo.findByName("Bank Ch.").orElseThrow();
+        assertThat(bankCh.groupName()).isEqualTo("Capital Increase");
+        assertThat(bankCh.openingBalance()).isEqualByComparingTo("450.5900");
+        assertThat(bankCh.openingBalanceType()).isEqualTo(DrCr.DR);
+        assertThat(ledgerRepo.findByName("T.V LG 24\"").orElseThrow().groupName()).isEqualTo("Fixed Assets");
+
+        companyService.shutActiveCompany();
+    }
+
+    @Test
+    void autoImportsCombinedTallyPrimeMastersInventoryAndItemInvoiceVouchers() throws Exception {
+        AppPaths paths = new AppPaths(tempDir.resolve("tallyprime-auto"));
+        paths.ensureDirectoriesExist();
+        CompanyService companyService = new CompanyService(
+                new AppConfigService(paths),
+                new SqliteCompanyRepository(),
+                new DefaultCompanySeeder(),
+                new EventBus()
+        );
+        ActiveCompanySession session = companyService.createCompany(
+                "TallyPrime Co", "West Bengal", "19", null, LocalDate.of(2026, 4, 1));
+        SqliteLedgerRepository ledgerRepo = new SqliteLedgerRepository(session.getTransactionManager());
+        AccountMasterService acct = new AccountMasterService(
+                new SqliteAccountGroupRepository(session.getTransactionManager()),
+                ledgerRepo, ledgerRepo,
+                session.getTransactionManager(),
+                session.getAuditLogService()
+        );
+        SqliteStockItemRepository stockRepo = new SqliteStockItemRepository(session.getTransactionManager());
+        InventoryMasterService inv = new InventoryMasterService(
+                stockRepo, session.getTransactionManager(), session.getAuditLogService());
+        SqliteVoucherRepository vchRepo = new SqliteVoucherRepository(session.getTransactionManager());
+        VoucherService vch = new VoucherService(
+                vchRepo, vchRepo, ledgerRepo, ledgerRepo, stockRepo,
+                VoucherService.defaultStrategyRegistry(ledgerRepo),
+                session.getTransactionManager(), session.getAuditLogService()
+        );
+
+        String combinedXml = """
+                <ENVELOPE>
+                 <BODY><IMPORTDATA><REQUESTDATA>
+                  <TALLYMESSAGE>
+                   <LEDGER NAME="Acme Buyer">
+                    <PARENT>Sundry Debtors</PARENT>
+                    <LEDGSTREGDETAILS.LIST>
+                     <STATE>Maharashtra</STATE>
+                     <GSTIN>27ABCDE1234F1Z5</GSTIN>
+                    </LEDGSTREGDETAILS.LIST>
+                   </LEDGER>
+                  </TALLYMESSAGE>
+                  <TALLYMESSAGE>
+                   <LEDGER NAME="GST Sales">
+                    <PARENT>Sales Accounts</PARENT>
+                   </LEDGER>
+                  </TALLYMESSAGE>
+                  <TALLYMESSAGE>
+                   <UNIT NAME="Box">
+                    <ORIGINALNAME>Boxes</ORIGINALNAME>
+                    <GSTREPUOM>BOX-BOXES</GSTREPUOM>
+                    <DECIMALPLACES>0</DECIMALPLACES>
+                   </UNIT>
+                  </TALLYMESSAGE>
+                  <TALLYMESSAGE>
+                   <STOCKITEM NAME="HD Receiver">
+                    <PARENT>Primary</PARENT>
+                    <BASEUNITS>Box</BASEUNITS>
+                    <HSNDETAILS.LIST><HSNCODE>8528</HSNCODE></HSNDETAILS.LIST>
+                    <GSTDETAILS.LIST>
+                     <TAXABILITY>Taxable</TAXABILITY>
+                     <RATEDETAILS.LIST><GSTRATE>18</GSTRATE></RATEDETAILS.LIST>
+                    </GSTDETAILS.LIST>
+                    <OPENINGBALANCE>10 Box</OPENINGBALANCE>
+                    <OPENINGRATE>1000.00/Box</OPENINGRATE>
+                   </STOCKITEM>
+                  </TALLYMESSAGE>
+                  <TALLYMESSAGE>
+                   <VOUCHER VCHTYPE="Sales">
+                    <DATE>20260415</DATE>
+                    <VOUCHERTYPENAME>Sales</VOUCHERTYPENAME>
+                    <VOUCHERNUMBER>TP-101</VOUCHERNUMBER>
+                    <PARTYLEDGERNAME>Acme Buyer</PARTYLEDGERNAME>
+                    <LEDGERENTRIES.LIST>
+                     <LEDGERNAME>Acme Buyer</LEDGERNAME>
+                     <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+                     <AMOUNT>-2000.00</AMOUNT>
+                    </LEDGERENTRIES.LIST>
+                    <ALLINVENTORYENTRIES.LIST>
+                     <STOCKITEMNAME>HD Receiver</STOCKITEMNAME>
+                     <BILLEDQTY>2 Box</BILLEDQTY>
+                     <RATE>1000.00/Box</RATE>
+                     <AMOUNT>2000.00</AMOUNT>
+                     <ACCOUNTINGALLOCATIONS.LIST>
+                      <LEDGERNAME>GST Sales</LEDGERNAME>
+                      <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                      <AMOUNT>2000.00</AMOUNT>
+                     </ACCOUNTINGALLOCATIONS.LIST>
+                    </ALLINVENTORYENTRIES.LIST>
+                   </VOUCHER>
+                  </TALLYMESSAGE>
+                  <TALLYMESSAGE>
+                   <VOUCHER VCHTYPE="Sales">
+                    <DATE>20260416</DATE>
+                    <VOUCHERNUMBER>TP-CANCEL</VOUCHERNUMBER>
+                    <ISCANCELLED>Yes</ISCANCELLED>
+                   </VOUCHER>
+                  </TALLYMESSAGE>
+                 </REQUESTDATA></IMPORTDATA></BODY>
+                </ENVELOPE>
+                """;
+
+        Path combinedPath = tempDir.resolve("CombinedTallyPrime.xml");
+        Files.writeString(combinedPath, combinedXml, java.nio.charset.StandardCharsets.UTF_8);
+
+        ImportSummary summary = XmlDataExchangeService.importAutoXml(combinedPath, acct, inv, vch);
+        assertThat(summary.importedCount()).isEqualTo(5); // 2 ledgers + 1 unit + 1 stock item + 1 posted voucher
+        assertThat(summary.skippedCount()).isEqualTo(1);  // cancelled voucher
+
+        Ledger buyer = ledgerRepo.findByName("Acme Buyer").orElseThrow();
+        assertThat(buyer.gstin()).isEqualTo("27ABCDE1234F1Z5");
+        assertThat(buyer.stateCode()).isEqualTo("27");
+        assertThat(buyer.currentBalance()).isEqualByComparingTo("2000.0000");
+
+        var hdReceiver = stockRepo.findItemByName("HD Receiver").orElseThrow();
+        assertThat(hdReceiver.hsnSacCode()).isEqualTo("8528");
+        assertThat(hdReceiver.gstRate()).isEqualByComparingTo("18.0000");
+        assertThat(hdReceiver.currentQty()).isEqualByComparingTo("8.0000"); // 10 opening - 2 sold
 
         companyService.shutActiveCompany();
     }
