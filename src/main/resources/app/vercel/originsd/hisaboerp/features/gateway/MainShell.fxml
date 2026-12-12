@@ -33,7 +33,8 @@
             </HBox>
 
             <Button fx:id="btnCompanyFyPill" text="No Company Selected  •  FY 2026-27"
-                    styleClass="company-fy-pill" onAction="#onSelectCompanyAction" focusTraversable="false">
+                    styleClass="company-fy-pill" minWidth="-Infinity"
+                    onAction="#onSelectCompanyAction" focusTraversable="false">
                 <graphic><FontIcon iconLiteral="bi-building" iconSize="13"/></graphic>
             </Button>
 
@@ -43,35 +44,35 @@
                        onAction="#onQuickJumpAction"/>
             <Region HBox.hgrow="ALWAYS"/>
 
-            <Button fx:id="btnPrint" text="Print" styleClass="top-icon-btn" onAction="#onPrintAction" focusTraversable="false">
+            <Button fx:id="btnPrint" text="Print" styleClass="top-icon-btn" minWidth="-Infinity" onAction="#onPrintAction" focusTraversable="false">
                 <graphic><FontIcon iconLiteral="bi-printer" iconSize="13"/></graphic>
             </Button>
-            <Button fx:id="btnExport" text="Export" styleClass="top-icon-btn" onAction="#onExportAction" focusTraversable="false">
+            <Button fx:id="btnExport" text="Export" styleClass="top-icon-btn" minWidth="-Infinity" onAction="#onExportAction" focusTraversable="false">
                 <graphic><FontIcon iconLiteral="bi-box-arrow-up-right" iconSize="13"/></graphic>
             </Button>
-            <Button fx:id="btnImport" text="Import" styleClass="top-icon-btn" onAction="#onImportAction" focusTraversable="false">
+            <Button fx:id="btnImport" text="Import" styleClass="top-icon-btn" minWidth="-Infinity" onAction="#onImportAction" focusTraversable="false">
                 <graphic><FontIcon iconLiteral="bi-box-arrow-in-down" iconSize="13"/></graphic>
             </Button>
-            <Button fx:id="btnFeatures" text="Features" styleClass="top-icon-btn" onAction="#onFeaturesAction" focusTraversable="false">
+            <Button fx:id="btnFeatures" text="Features" styleClass="top-icon-btn" minWidth="-Infinity" onAction="#onFeaturesAction" focusTraversable="false">
                 <graphic><FontIcon iconLiteral="bi-sliders" iconSize="13"/></graphic>
             </Button>
-            <Button fx:id="btnSettings" text="Settings" styleClass="top-icon-btn" onAction="#onConfigureAction" focusTraversable="false">
+            <Button fx:id="btnSettings" text="Settings" styleClass="top-icon-btn" minWidth="-Infinity" onAction="#onConfigureAction" focusTraversable="false">
                 <graphic><FontIcon iconLiteral="bi-gear" iconSize="13"/></graphic>
             </Button>
-            <Button fx:id="btnUpdates" text="Updates" styleClass="top-icon-btn" onAction="#onCheckUpdatesAction" focusTraversable="false">
+            <Button fx:id="btnUpdates" text="Updates" styleClass="top-icon-btn" minWidth="-Infinity" onAction="#onCheckUpdatesAction" focusTraversable="false">
                 <graphic><FontIcon iconLiteral="bi-cloud-arrow-down" iconSize="13"/></graphic>
             </Button>
-            <Button fx:id="btnThemeToggle" text="Origin Light" styleClass="top-icon-btn" onAction="#onToggleThemeAction" focusTraversable="false">
+            <Button fx:id="btnThemeToggle" text="Origin Light" styleClass="top-icon-btn" minWidth="-Infinity" onAction="#onToggleThemeAction" focusTraversable="false">
                 <graphic><FontIcon iconLiteral="bi-circle-half" iconSize="13"/></graphic>
             </Button>
         </HBox>
     </top>
 
-    <!-- 2. LEFT COLLAPSIBLE NAVIGATION RAIL (220px expanded / 56px collapsed) -->
+    <!-- 2. LEFT COLLAPSIBLE NAVIGATION RAIL (240px expanded / 56px collapsed) -->
     <left>
         <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED"
                     style="-fx-background: #0F172A; -fx-background-color: #0F172A; -fx-padding: 0;">
-            <VBox fx:id="navRail" styleClass="nav-rail" prefWidth="220" minWidth="56" maxWidth="220" spacing="1">
+            <VBox fx:id="navRail" styleClass="nav-rail" prefWidth="240" minWidth="56" maxWidth="240" spacing="1">
                 <Label fx:id="secOverview" text="OVERVIEW" styleClass="nav-section-label"/>
                 <Button fx:id="navOverview" styleClass="nav-item-btn, nav-item-active" maxWidth="Infinity"
                         onAction="#onOverviewClick" focusTraversable="false">
@@ -220,8 +221,8 @@
             <HBox styleClass="breadcrumb-bar" alignment="CENTER_LEFT" spacing="10">
                 <Label fx:id="lblBreadcrumb" text="HisaboERP  /  Overview" styleClass="breadcrumb-text"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Label fx:id="lblActiveDateBanner" text="Date: 1-Apr-2026" styleClass="secondary-text" style="-fx-font-size: 12px;"/>
-                <Button text="Select Company (F1)" styleClass="brand-primary-btn" onAction="#onSelectCompanyAction" focusTraversable="false"/>
+                <Label fx:id="lblActiveDateBanner" text="Date: 1-Apr-2026" styleClass="secondary-text" minWidth="-Infinity" style="-fx-font-size: 12px;"/>
+                <Button fx:id="btnSelectCompany" text="Select Company (F1)" styleClass="brand-primary-btn" minWidth="-Infinity" onAction="#onSelectCompanyAction" focusTraversable="false"/>
             </HBox>
 
             <StackPane fx:id="workspaceSlot" VBox.vgrow="ALWAYS">

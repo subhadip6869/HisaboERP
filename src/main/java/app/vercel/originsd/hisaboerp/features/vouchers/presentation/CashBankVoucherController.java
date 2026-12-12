@@ -25,6 +25,7 @@ import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherF12Config;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherTemplateMode;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherTypeRuleRegistry;
 import javafx.application.Platform;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -111,6 +112,10 @@ public class CashBankVoucherController implements VoucherFormController {
         });
 
         SearchableComboBoxSupport.install(cmbHeaderAccount, this::formatLedgerDisplay);
+        TooltipHelper.bindDynamicValue(cmbHeaderAccount, "Select Cash or Bank Account (Alt+C to create)");
+        TooltipHelper.bindDynamicText(lblHeaderBalanceHint);
+        TooltipHelper.bindDynamicText(lblHeaderBankSummary);
+        TooltipHelper.install(btnHeaderBankDetails, "Configure Cheque / NEFT / RTGS / UPI / Denomination details");
         cmbHeaderAccount.valueProperty().addListener((obs, oldVal, newVal) -> {
             if (oldVal == null || newVal == null || oldVal.id() != newVal.id()) {
                 headerBankAllocation = null;

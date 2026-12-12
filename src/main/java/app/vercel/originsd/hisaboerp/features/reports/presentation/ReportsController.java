@@ -19,6 +19,8 @@ import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.OpenVoucherForAlterEvent;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import app.vercel.originsd.hisaboerp.shared.ui.TableTooltipSupport;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
@@ -107,6 +109,12 @@ public class ReportsController implements ViewLifecycle {
             }
         });
 
+        TableTooltipSupport.enableCellTooltips(tblReport);
+        TooltipHelper.bindDynamicValue(cmbReportType, "Select Financial or Statutory Report");
+        TooltipHelper.bindDynamicValue(cmbLedger, "Select Ledger for Ledger Statement");
+        TooltipHelper.bindDynamicText(lblSummary);
+        TooltipHelper.bindDynamicText(lblTotalDr);
+        TooltipHelper.bindDynamicText(lblTotalCr);
         onGenerate();
     }
 
@@ -114,6 +122,12 @@ public class ReportsController implements ViewLifecycle {
     public void onShow() {
         Long currentLedgerId = cmbLedger.getValue() != null ? cmbLedger.getValue().id() : null;
         refreshLedgerOptions(currentLedgerId);
+        TableTooltipSupport.enableCellTooltips(tblReport);
+        TooltipHelper.bindDynamicValue(cmbReportType, "Select Financial or Statutory Report");
+        TooltipHelper.bindDynamicValue(cmbLedger, "Select Ledger for Ledger Statement");
+        TooltipHelper.bindDynamicText(lblSummary);
+        TooltipHelper.bindDynamicText(lblTotalDr);
+        TooltipHelper.bindDynamicText(lblTotalCr);
         onGenerate();
     }
 

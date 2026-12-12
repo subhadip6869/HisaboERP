@@ -16,11 +16,11 @@
       spacing="8" VBox.vgrow="ALWAYS">
 
     <HBox styleClass="inline-helper-bar" alignment="CENTER_LEFT" spacing="10">
-        <Label text="Transfer / Manufacturing Stock Journal" style="-fx-font-weight: bold;"/>
+        <Label text="Transfer / Manufacturing Stock Journal" minWidth="-Infinity" style="-fx-font-weight: bold;"/>
         <Label text="(Zero accounting ledger impact — pure inventory movement)" styleClass="secondary-text"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Button fx:id="btnAutoEffectiveCost" text="Auto-Calc Effective Production Cost"
-                styleClass="top-icon-btn" onAction="#onAutoEffectiveCostClick" focusTraversable="false"/>
+                minWidth="-Infinity" styleClass="top-icon-btn" onAction="#onAutoEffectiveCostClick" focusTraversable="false"/>
     </HBox>
 
     <!-- Dual-Pane: Source (Consumption / Outward) | Destination (Production / Inward) -->
@@ -36,9 +36,9 @@
         <!-- Left Pane: Source (Consumption / Outward) -->
         <VBox GridPane.columnIndex="0" spacing="4" VBox.vgrow="ALWAYS">
             <HBox alignment="CENTER_LEFT" spacing="8">
-                <Label text="Source (Consumption / Outward)" styleClass="negative-text"/>
+                <Label text="Source (Consumption / Outward)" minWidth="-Infinity" styleClass="negative-text"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Button text="+ Add Source" styleClass="top-icon-btn" onAction="#onAddSourceRow" focusTraversable="false"/>
+                <Button text="+ Add Source" minWidth="-Infinity" styleClass="top-icon-btn" onAction="#onAddSourceRow" focusTraversable="false"/>
             </HBox>
             <HBox styleClass="voucher-grid-header" alignment="CENTER_LEFT" spacing="5">
                 <Label text="Item" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
@@ -58,9 +58,9 @@
         <!-- Right Pane: Destination (Production / Inward) -->
         <VBox GridPane.columnIndex="1" spacing="4" VBox.vgrow="ALWAYS">
             <HBox alignment="CENTER_LEFT" spacing="8">
-                <Label text="Destination (Production / Inward)" styleClass="credit-text"/>
+                <Label text="Destination (Production / Inward)" minWidth="-Infinity" styleClass="credit-text"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Button text="+ Add Dest" styleClass="top-icon-btn" onAction="#onAddDestRow" focusTraversable="false"/>
+                <Button text="+ Add Dest" minWidth="-Infinity" styleClass="top-icon-btn" onAction="#onAddDestRow" focusTraversable="false"/>
             </HBox>
             <HBox styleClass="voucher-grid-header" alignment="CENTER_LEFT" spacing="5">
                 <Label text="Item" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>

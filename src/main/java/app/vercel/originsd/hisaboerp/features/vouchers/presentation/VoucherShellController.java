@@ -23,6 +23,8 @@ import app.vercel.originsd.hisaboerp.features.vouchers.presentation.VoucherFormC
 import app.vercel.originsd.hisaboerp.features.vouchers.presentation.VoucherFormController.VoucherShellContext;
 import app.vercel.originsd.hisaboerp.features.vouchers.presentation.VoucherFormController.VoucherTotalsSummary;
 import app.vercel.originsd.hisaboerp.features.vouchers.presentation.VoucherFormController.VoucherTransferState;
+import app.vercel.originsd.hisaboerp.shared.ui.TableTooltipSupport;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
@@ -71,6 +73,7 @@ public class VoucherShellController implements ViewLifecycle {
     @FXML private Button btnConfigure;
     @FXML private Button btnQuickMaster;
     @FXML private Button btnPrintVoucher;
+    @FXML private Button btnToggleRecent;
 
     @FXML private TextField txtVoucherNumber;
     @FXML private Button btnNumberMode;
@@ -89,9 +92,17 @@ public class VoucherShellController implements ViewLifecycle {
     @FXML private Label lblExtraSummary;
     @FXML private TextField txtNarration;
     @FXML private Button btnCancelAlter;
+    @FXML private Button btnClearForm;
     @FXML private Button btnSaveVoucher;
     @FXML private Label lblStatus;
 
+    @FXML private VBox recentDrawer;
+    @FXML private Button btnRefreshRecent;
+    @FXML private Button btnCollapseRecent;
+    @FXML private Button btnAlterRecent;
+    @FXML private Button btnDupRecent;
+    @FXML private Button btnCancelRecent;
+    @FXML private Button btnPrintRecent;
     @FXML private TableView<Voucher> tblRecent;
     @FXML private TableColumn<Voucher, String> colVchNo;
     @FXML private TableColumn<Voucher, String> colVchType;
@@ -127,6 +138,40 @@ public class VoucherShellController implements ViewLifecycle {
 
         setVoucherType(initialType != null ? initialType : VoucherParentType.PAYMENT);
         activateScreenShortcuts();
+        installShellTooltips();
+    }
+
+    private void installShellTooltips() {
+        TooltipHelper.bindDynamicText(lblVoucherHint);
+        TooltipHelper.bindDynamicText(lblDiff);
+        TooltipHelper.bindDynamicText(lblExtraSummary);
+        TooltipHelper.bindDynamicText(lblStatus);
+        TooltipHelper.installWithShortcut(btnToggleMode, "Switch Entry Mode", "Ctrl+H",
+                "Switch between Item Invoice, Accounting Invoice, Express, or Double-Entry modes");
+        TooltipHelper.installWithShortcut(btnConfigure, "Voucher Configuration", "F12",
+                "Open per-company options for this voucher screen");
+        TooltipHelper.installWithShortcut(btnQuickMaster, "Quick Create Master", "Alt+C",
+                "Create a Ledger, Party, Stock Item, Godown, or Unit inline without losing form state");
+        TooltipHelper.installWithShortcut(btnPrintVoucher, "Save & Print Preview", "Alt+P",
+                "Save voucher and open PDF Print Preview");
+        TooltipHelper.installWithShortcut(btnToggleRecent, "Toggle Recent Vouchers Drawer", "Ctrl+L",
+                "Show or hide the Recent Vouchers register");
+        TooltipHelper.install(btnNumberMode, "Toggle between Auto and Manual voucher numbering");
+        TooltipHelper.installOnTextField(txtVoucherNumber, "Voucher Number (Auto-generated unless Manual mode is active)");
+        TooltipHelper.install(dpVoucherDate, "Voucher Posting Date (Press F2 to focus)");
+        TooltipHelper.installOnTextField(txtRefNo, "External Reference / Cheque / Bill Number");
+        TooltipHelper.installOnTextField(txtNarration, "Voucher narration / accounting description");
+        TooltipHelper.installWithShortcut(btnSaveVoucher, "Save Voucher", "Ctrl+A",
+                "Validate and post voucher atomically to SQLite");
+        TooltipHelper.install(btnClearForm, "Reset current voucher draft");
+        TooltipHelper.install(btnCancelAlter, "Exit Alter mode and start a fresh voucher");
+
+        TooltipHelper.install(btnRefreshRecent, "Reload recent vouchers from database");
+        TooltipHelper.installWithShortcut(btnCollapseRecent, "Hide Recent Vouchers", "Ctrl+L", "Collapse the Recent Vouchers drawer");
+        TooltipHelper.installWithShortcut(btnAlterRecent, "Alter Selected Voucher", "Enter", "Load selected voucher for editing");
+        TooltipHelper.installWithShortcut(btnDupRecent, "Duplicate Voucher", "Alt+2", "Create a copy of the selected voucher");
+        TooltipHelper.installWithShortcut(btnCancelRecent, "Cancel Voucher", "Alt+X", "Mark selected voucher as CANCELLED and reverse its impact");
+        TooltipHelper.install(btnPrintRecent, "Open PDF Print Preview for selected voucher");
     }
 
     private void configureVoucherNumberField() {
@@ -166,6 +211,8 @@ public class VoucherShellController implements ViewLifecycle {
     }
 
     private void configureRecentTable() {
+        tblRecent.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        TableTooltipSupport.enableCellTooltips(tblRecent);
         colVchNo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().voucherNumber()));
         colVchType.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().voucherTypeCode().getDisplayName()));
         colVchDate.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().voucherDate().toString()));
@@ -203,6 +250,23 @@ public class VoucherShellController implements ViewLifecycle {
         registry.registerScreen(ShortcutKey.alt(KeyCode.C), "Quick Master", this::onQuickCreateMaster);
         registry.registerScreen(ShortcutKey.alt(KeyCode.P), "Save & Print Preview", this::onPrintVoucher);
         registry.registerScreen(ShortcutKey.alt(KeyCode.J), "Statutory Adjustment", this::onAltJAction);
+        registry.registerScreen(ShortcutKey.ctrl(KeyCode.L), "Toggle Recent Vouchers", this::onToggleRecentDrawer);
+    }
+
+    @FXML
+    private void onToggleRecentDrawer() {
+        setRecentDrawerOpen(!recentDrawer.isVisible());
+    }
+
+    @FXML
+    private void onRefreshRecent() {
+        refreshRecentVouchers();
+    }
+
+    private void setRecentDrawerOpen(boolean open) {
+        if (recentDrawer == null) return;
+        recentDrawer.setVisible(open);
+        recentDrawer.setManaged(open);
     }
 
     @Override
@@ -292,6 +356,7 @@ public class VoucherShellController implements ViewLifecycle {
         }
         this.activeMode = resolved;
         btnToggleMode.setText(activeMode.getDisplayName() + " (Ctrl+H)");
+        setRecentDrawerOpen(resolved != VoucherTemplateMode.ITEM_INVOICE);
 
         VoucherTemplateFactory.LoadedTemplate loaded = templateFactory.load(resolved);
         this.activeBodyController = loaded.controller();

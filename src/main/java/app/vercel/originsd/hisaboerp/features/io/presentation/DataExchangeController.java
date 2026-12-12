@@ -8,6 +8,7 @@ import app.vercel.originsd.hisaboerp.features.io.application.LocalXmlSyncClient;
 import app.vercel.originsd.hisaboerp.features.io.application.XmlDataExchangeService;
 import app.vercel.originsd.hisaboerp.features.io.application.XmlDataExchangeService.ImportSummary;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.VoucherService;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.fxml.FXML;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -69,6 +70,7 @@ public class DataExchangeController implements ViewLifecycle {
     public void initializeContext(ApplicationContext context) {
         this.context = context;
         txtMigrationGuide.setText(BUILT_IN_GUIDE);
+        TooltipHelper.installOnTextField(txtLog, "XML import/export status log");
     }
 
     @FXML

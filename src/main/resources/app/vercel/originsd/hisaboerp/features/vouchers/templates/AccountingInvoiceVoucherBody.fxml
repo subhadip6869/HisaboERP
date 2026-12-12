@@ -7,6 +7,7 @@
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.VBox?>
@@ -16,15 +17,20 @@
       fx:controller="app.vercel.originsd.hisaboerp.features.vouchers.presentation.AccountingInvoiceVoucherController"
       spacing="8" VBox.vgrow="ALWAYS">
 
-    <!-- Party & GST Place of Supply Header -->
+    <!-- Party & GST Place of Supply Header (Stacked Label-Over-Input) -->
     <VBox styleClass="inline-helper-bar" spacing="6">
-        <HBox alignment="CENTER_LEFT" spacing="8">
-            <Label text="Party A/c:" style="-fx-font-weight: bold;" minWidth="74"/>
-            <ComboBox fx:id="cmbPartyLedger" prefWidth="320" HBox.hgrow="ALWAYS" maxWidth="Infinity"
-                      promptText="Select Party / Cash / Bank..."/>
-            <Label text="POS State:"/>
-            <TextField fx:id="txtPosStateCode" prefWidth="48" promptText="19"/>
-            <Label fx:id="lblSupplyType" text="Intra-State" styleClass="shortcut-pill"/>
+        <HBox alignment="BOTTOM_LEFT" spacing="10">
+            <VBox spacing="2" HBox.hgrow="ALWAYS">
+                <Label text="Party A/c *" minWidth="-Infinity" style="-fx-font-weight: bold; -fx-font-size: 11px;"/>
+                <ComboBox fx:id="cmbPartyLedger" maxWidth="Infinity" promptText="Select Party / Cash / Bank..."/>
+            </VBox>
+            <VBox spacing="2">
+                <Label text="Place of Supply" minWidth="-Infinity" style="-fx-font-weight: bold; -fx-font-size: 11px;"/>
+                <HBox alignment="CENTER_LEFT" spacing="6">
+                    <TextField fx:id="txtPosStateCode" prefWidth="52" promptText="19"/>
+                    <Label fx:id="lblSupplyType" text="Intra-State" styleClass="shortcut-pill" minWidth="-Infinity"/>
+                </HBox>
+            </VBox>
         </HBox>
         <HBox alignment="CENTER_LEFT" spacing="12">
             <Label fx:id="lblPartyBalanceHint" text="Select Party to view live balance &amp; credit limit" styleClass="balance-hint-label"/>
@@ -33,21 +39,31 @@
         </HBox>
 
         <!-- Purchase Supplier Invoice Header -->
-        <HBox fx:id="supplierInvBar" alignment="CENTER_LEFT" spacing="10" visible="false" managed="false">
-            <Label text="Supplier Inv No *:" style="-fx-font-weight: bold;"/>
-            <TextField fx:id="txtSupplierInvNo" prefWidth="170" promptText="Supplier Bill No"/>
-            <Label text="Supplier Inv Date *:" style="-fx-font-weight: bold;"/>
-            <DatePicker fx:id="dpSupplierInvDate" prefWidth="130"/>
+        <HBox fx:id="supplierInvBar" alignment="BOTTOM_LEFT" spacing="10" visible="false" managed="false">
+            <VBox spacing="2">
+                <Label text="Supplier Inv No *" minWidth="-Infinity" style="-fx-font-weight: bold; -fx-font-size: 11px;"/>
+                <TextField fx:id="txtSupplierInvNo" prefWidth="185" promptText="Supplier Bill No"/>
+            </VBox>
+            <VBox spacing="2">
+                <Label text="Supplier Inv Date *" minWidth="-Infinity" style="-fx-font-weight: bold; -fx-font-size: 11px;"/>
+                <DatePicker fx:id="dpSupplierInvDate" prefWidth="135"/>
+            </VBox>
         </HBox>
 
         <!-- Credit / Debit Note Mandatory Original Invoice Header -->
-        <HBox fx:id="origNoteBar" alignment="CENTER_LEFT" spacing="8" visible="false" managed="false">
-            <Label text="Orig Inv No *:" style="-fx-font-weight: bold;"/>
-            <TextField fx:id="txtOrigInvNo" prefWidth="135" promptText="Original Invoice #"/>
-            <Label text="Orig Date *:" style="-fx-font-weight: bold;"/>
-            <DatePicker fx:id="dpOrigInvDate" prefWidth="125"/>
-            <Label text="Reason *:" style="-fx-font-weight: bold;"/>
-            <ComboBox fx:id="cmbNoteReason" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+        <HBox fx:id="origNoteBar" alignment="BOTTOM_LEFT" spacing="10" visible="false" managed="false">
+            <VBox spacing="2">
+                <Label text="Orig Inv No *" minWidth="-Infinity" style="-fx-font-weight: bold; -fx-font-size: 11px;"/>
+                <TextField fx:id="txtOrigInvNo" prefWidth="145" promptText="Original Invoice #"/>
+            </VBox>
+            <VBox spacing="2">
+                <Label text="Orig Date *" minWidth="-Infinity" style="-fx-font-weight: bold; -fx-font-size: 11px;"/>
+                <DatePicker fx:id="dpOrigInvDate" prefWidth="130"/>
+            </VBox>
+            <VBox spacing="2" HBox.hgrow="ALWAYS">
+                <Label text="Reason *" minWidth="-Infinity" style="-fx-font-weight: bold; -fx-font-size: 11px;"/>
+                <ComboBox fx:id="cmbNoteReason" maxWidth="Infinity"/>
+            </VBox>
         </HBox>
     </VBox>
 
@@ -56,11 +72,11 @@
         <HBox styleClass="voucher-grid-header" alignment="CENTER_LEFT" spacing="8">
             <Label text="#" prefWidth="24" minWidth="24"/>
             <Label text="Particulars (Service / Income / Expense Ledger)" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
-            <Label text="SAC" prefWidth="78" minWidth="78"/>
-            <Label text="Amount (₹)" prefWidth="110" minWidth="110" alignment="CENTER_RIGHT"/>
-            <Label text="GST %" prefWidth="58" minWidth="58" alignment="CENTER_RIGHT"/>
-            <Label text="Tax (₹)" prefWidth="90" minWidth="90" alignment="CENTER_RIGHT"/>
-            <Label text="Total (₹)" prefWidth="105" minWidth="105" alignment="CENTER_RIGHT"/>
+            <Label text="SAC" prefWidth="82" minWidth="82"/>
+            <Label text="Amount (₹)" prefWidth="112" minWidth="112" alignment="CENTER_RIGHT"/>
+            <Label text="GST %" prefWidth="64" minWidth="64" alignment="CENTER_RIGHT"/>
+            <Label text="Tax (₹)" prefWidth="92" minWidth="92" alignment="CENTER_RIGHT"/>
+            <Label text="Total (₹)" prefWidth="108" minWidth="108" alignment="CENTER_RIGHT"/>
             <Label text="" prefWidth="26" minWidth="26"/>
         </HBox>
 
@@ -72,31 +88,42 @@
     <!-- Tax Ledgers & Summary -->
     <VBox styleClass="inline-helper-bar" spacing="6">
         <HBox alignment="CENTER_LEFT" spacing="8">
-            <Button text="+ Add Service Row" styleClass="top-icon-btn" onAction="#onAddRowClick" focusTraversable="false"/>
+            <Button fx:id="btnAddRow" text="+ Add Service Row" styleClass="top-icon-btn" minWidth="-Infinity"
+                    onAction="#onAddRowClick" focusTraversable="false"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Label text="Round-Off:"/>
-            <TextField fx:id="txtRoundOff" prefWidth="68" promptText="0.00" alignment="CENTER_RIGHT"/>
-            <Button text="Auto" styleClass="top-icon-btn" onAction="#onAutoRoundOffClick" focusTraversable="false"/>
+            <Label text="Round-Off:" minWidth="-Infinity"/>
+            <TextField fx:id="txtRoundOff" prefWidth="72" promptText="0.00" alignment="CENTER_RIGHT"/>
+            <Button fx:id="btnAutoRoundOff" text="Auto" styleClass="top-icon-btn" minWidth="-Infinity"
+                    onAction="#onAutoRoundOffClick" focusTraversable="false"/>
         </HBox>
 
         <Separator/>
 
-        <HBox alignment="CENTER_LEFT" spacing="10">
-            <Label fx:id="lblCgstLabel" text="CGST A/c:"/>
-            <ComboBox fx:id="cmbCgstLedger" prefWidth="130" promptText="CGST Ledger"/>
-            <Label fx:id="lblSgstLabel" text="SGST A/c:"/>
-            <ComboBox fx:id="cmbSgstLedger" prefWidth="130" promptText="SGST Ledger"/>
-            <Label fx:id="lblIgstLabel" text="IGST A/c:"/>
-            <ComboBox fx:id="cmbIgstLedger" prefWidth="130" promptText="IGST Ledger"/>
-            <Label text="Round-Off A/c:"/>
-            <ComboBox fx:id="cmbRoundOffLedger" prefWidth="125" promptText="Round-Off"/>
-        </HBox>
+        <FlowPane hgap="12" vgap="6" alignment="CENTER_LEFT">
+            <VBox spacing="2">
+                <Label fx:id="lblCgstLabel" text="CGST A/c" minWidth="-Infinity" style="-fx-font-size: 11px;"/>
+                <ComboBox fx:id="cmbCgstLedger" minWidth="180" prefWidth="195" promptText="Select CGST Ledger"/>
+            </VBox>
+            <VBox spacing="2">
+                <Label fx:id="lblSgstLabel" text="SGST A/c" minWidth="-Infinity" style="-fx-font-size: 11px;"/>
+                <ComboBox fx:id="cmbSgstLedger" minWidth="180" prefWidth="195" promptText="Select SGST Ledger"/>
+            </VBox>
+            <VBox spacing="2">
+                <Label fx:id="lblIgstLabel" text="IGST A/c" minWidth="-Infinity" style="-fx-font-size: 11px;"/>
+                <ComboBox fx:id="cmbIgstLedger" minWidth="180" prefWidth="195" promptText="Select IGST Ledger"/>
+            </VBox>
+            <VBox spacing="2">
+                <Label text="Round-Off A/c" minWidth="-Infinity" style="-fx-font-size: 11px;"/>
+                <ComboBox fx:id="cmbRoundOffLedger" minWidth="180" prefWidth="195" promptText="Select Round-Off A/c"/>
+            </VBox>
+        </FlowPane>
 
         <HBox alignment="CENTER_LEFT" spacing="14">
-            <Label fx:id="lblTaxableSummary" text="Taxable: ₹ 0.00" styleClass="secondary-text"/>
-            <Label fx:id="lblTaxBreakdown" text="GST: ₹ 0.00" styleClass="debit-text"/>
+            <Label fx:id="lblTaxableSummary" text="Taxable: ₹ 0.00" styleClass="secondary-text" minWidth="-Infinity"/>
+            <Label fx:id="lblTaxBreakdown" text="GST: ₹ 0.00" styleClass="debit-text" minWidth="-Infinity"/>
             <Region HBox.hgrow="ALWAYS"/>
-            <Label fx:id="lblGrandTotal" text="Invoice Total: ₹ 0.00" style="-fx-font-weight: bold; -fx-font-size: 13.5px;"/>
+            <Label fx:id="lblGrandTotal" text="Invoice Total: ₹ 0.00" minWidth="-Infinity"
+                   style="-fx-font-weight: bold; -fx-font-size: 13.5px;"/>
         </HBox>
     </VBox>
 </VBox>

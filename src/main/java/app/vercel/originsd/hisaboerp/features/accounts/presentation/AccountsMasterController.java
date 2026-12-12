@@ -26,6 +26,8 @@ import app.vercel.originsd.hisaboerp.features.statutory.domain.GstinValidator.Gs
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import app.vercel.originsd.hisaboerp.shared.ui.TableTooltipSupport;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Alert;
@@ -201,6 +203,16 @@ public class AccountsMasterController implements ViewLifecycle {
         configureTreeTable();
         configureRightForm();
         onRefresh();
+        TableTooltipSupport.enableCellTooltips(tblLedgers);
+        TableTooltipSupport.enableCellTooltips(tblGroups);
+        TableTooltipSupport.enableTreeCellTooltips(treeCoa);
+        TooltipHelper.installOnTextField(txtSearchLedger, "Filter ledgers by Name, Alias, or GSTIN");
+        TooltipHelper.bindDynamicValue(cmbFilterGroup, "Filter Ledgers by Account Group");
+        TooltipHelper.bindDynamicValue(cmbGroup, "Select Account Group (determines Dr/Cr nature & conditional fields)");
+        TooltipHelper.bindDynamicText(lblTotalOpeningDr);
+        TooltipHelper.bindDynamicText(lblTotalOpeningCr);
+        TooltipHelper.bindDynamicText(lblOpeningDiff);
+        TooltipHelper.bindDynamicText(lblFormBadge);
     }
 
     private void configureViewToggle() {

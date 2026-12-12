@@ -18,6 +18,8 @@ import app.vercel.originsd.hisaboerp.features.inventory.domain.UnitConversionSer
 import app.vercel.originsd.hisaboerp.features.inventory.domain.UnitOfMeasure;
 import app.vercel.originsd.hisaboerp.features.reports.domain.OpenReportDrillDownEvent;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
+import app.vercel.originsd.hisaboerp.shared.ui.TableTooltipSupport;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
@@ -94,6 +96,10 @@ public class InventoryMasterController implements ViewLifecycle {
     @FXML private Button btnViewStockLedger;
     @FXML private Button btnEditItem;
     @FXML private Button btnDeleteItem;
+    @FXML private Button btnNewItemQuick;
+    @FXML private Button btnRefresh;
+    @FXML private Button btnNewItem;
+    @FXML private Button btnSaveItem;
     @FXML private Label lblTotalItems;
     @FXML private Label lblLowStockCount;
     @FXML private Label lblTotalValuation;
@@ -200,6 +206,37 @@ public class InventoryMasterController implements ViewLifecycle {
 
         reloadAllData();
         resetItemFormToCreateMode();
+        installTooltips();
+    }
+
+    private void installTooltips() {
+        TableTooltipSupport.enableCellTooltips(tblItems);
+        TableTooltipSupport.enableCellTooltips(tblGroups);
+        TableTooltipSupport.enableCellTooltips(tblUnits);
+        TableTooltipSupport.enableCellTooltips(tblGodowns);
+        TableTooltipSupport.enableCellTooltips(tblGodownStock);
+
+        TooltipHelper.installOnTextField(txtSearch, "Filter Stock Items by Name, SKU/Barcode, or HSN/SAC");
+        TooltipHelper.bindDynamicValue(cmbGroupFilter, "Filter by Stock Group");
+        TooltipHelper.install(chkLowStockOnly, "Show only Goods items at or below their Reorder Level");
+        TooltipHelper.install(btnViewStockLedger, "Drill down into date-wise inward/outward Stock Ledger for selected item");
+        TooltipHelper.install(btnEditItem, "Load selected item into the right-hand editor");
+        TooltipHelper.install(btnDeleteItem, "Delete selected item (blocked if used in posted vouchers)");
+        TooltipHelper.installWithShortcut(btnNewItemQuick, "Create New Stock Item", "Alt+C", "Reset form and focus Item Name");
+        TooltipHelper.installWithShortcut(btnRefresh, "Refresh Inventory Masters", "F5", "Reload items, groups, units, and godowns");
+        TooltipHelper.installWithShortcut(btnNewItem, "New / Cancel", "Esc", "Clear edits and return to Create mode");
+        TooltipHelper.installWithShortcut(btnSaveItem, "Save Stock Item", "Ctrl+A", "Validate and save Stock Item to SQLite");
+
+        TooltipHelper.bindDynamicValue(cmbStockGroup, "Select parent Stock Group");
+        TooltipHelper.bindDynamicValue(cmbPrimaryUnit, "Select Primary / Base Unit");
+        TooltipHelper.bindDynamicValue(cmbAlternateUnit, "Select optional Alternate Unit for dual-unit billing");
+        TooltipHelper.bindDynamicValue(cmbDefaultGodown, "Select Default Godown / Warehouse");
+        TooltipHelper.bindDynamicValue(cmbTaxability, "Select GST Taxability");
+        TooltipHelper.bindDynamicText(lblFormMode);
+        TooltipHelper.bindDynamicText(lblFormStatus);
+        TooltipHelper.bindDynamicText(lblTotalItems);
+        TooltipHelper.bindDynamicText(lblLowStockCount);
+        TooltipHelper.bindDynamicText(lblTotalValuation);
     }
 
     @Override

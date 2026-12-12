@@ -7,6 +7,7 @@ import app.vercel.originsd.hisaboerp.core.theme.Theme;
 import app.vercel.originsd.hisaboerp.features.updates.presentation.UpdateDialog;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.SideLabelStyle;
 import javafx.collections.FXCollections;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -35,6 +36,10 @@ public class SettingsController implements ViewLifecycle {
 
     public void initializeContext(ApplicationContext context) {
         this.context = context;
+        TooltipHelper.installOnTextField(txtDataDir, "Directory where company SQLite databases and backups are stored");
+        TooltipHelper.bindDynamicText(lblConfigPath);
+        TooltipHelper.bindDynamicText(lblLogsPath);
+        TooltipHelper.bindDynamicValue(cmbTheme, "Select application color theme");
         txtDataDir.setText(context.getDefaultDataDirectory().toString());
         lblConfigPath.setText(context.getAppPaths().getConfigFile().toString());
         lblLogsPath.setText(context.getAppPaths().getLogsDirectory().toString());

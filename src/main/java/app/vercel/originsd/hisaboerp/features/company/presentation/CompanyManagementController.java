@@ -9,6 +9,8 @@ import app.vercel.originsd.hisaboerp.features.company.domain.CompanyProfile;
 import app.vercel.originsd.hisaboerp.features.company.domain.CompanySummary;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import app.vercel.originsd.hisaboerp.shared.ui.TableTooltipSupport;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -60,6 +62,10 @@ public class CompanyManagementController implements ViewLifecycle {
 
     public void initializeContext(ApplicationContext context) {
         this.context = context;
+        tblCompanies.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        TableTooltipSupport.enableCellTooltips(tblCompanies);
+        TooltipHelper.installOnTextField(txtCompanyName, "Company legal / display name");
+        TooltipHelper.installOnTextField(txtGstin, "15-character GSTIN (optional)");
         colCode.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().companyCode()));
         colName.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().name()));
         colFyFrom.setCellValueFactory(c -> new SimpleStringProperty(

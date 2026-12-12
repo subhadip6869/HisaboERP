@@ -9,6 +9,8 @@ import app.vercel.originsd.hisaboerp.features.banking.application.BankReconcilia
 import app.vercel.originsd.hisaboerp.features.banking.application.BankReconciliationService.BrsEntry;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import app.vercel.originsd.hisaboerp.shared.ui.TableTooltipSupport;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
@@ -71,6 +73,9 @@ public class BankingController implements ViewLifecycle {
         colBankDate.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().bankReconcileDate() == null ? "Pending" : c.getValue().bankReconcileDate().toString()));
 
+        tblBrs.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        TableTooltipSupport.enableCellTooltips(tblBrs);
+        TooltipHelper.bindDynamicValue(cmbBankLedger, "Filter Bank Reconciliation entries by Bank Account");
         onRefresh();
     }
 
@@ -93,6 +98,9 @@ public class BankingController implements ViewLifecycle {
                 cmbBankLedger.getSelectionModel().selectFirst();
             }
         });
+        tblBrs.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        TableTooltipSupport.enableCellTooltips(tblBrs);
+        TooltipHelper.bindDynamicValue(cmbBankLedger, "Filter Bank Reconciliation entries by Bank Account");
         onRefresh();
     }
 

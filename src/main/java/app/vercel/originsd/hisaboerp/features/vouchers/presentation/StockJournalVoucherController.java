@@ -17,6 +17,7 @@ import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherInventoryEn
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherInventoryEntry.MovementType;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherTemplateMode;
 import javafx.application.Platform;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -54,6 +55,7 @@ public class StockJournalVoucherController implements VoucherFormController {
     private final List<StockRowSlot> destSlots = new ArrayList<>();
     private final java.util.Map<String, BigDecimal> baseStockCache = new java.util.HashMap<>();
 
+    @FXML private Button btnAutoEffectiveCost;
     private VoucherShellContext shell;
     private List<StockItem> stockItems = List.of();
     private List<Godown> godowns = List.of();
@@ -86,6 +88,9 @@ public class StockJournalVoucherController implements VoucherFormController {
     @Override
     public void initializeForm(VoucherShellContext shellContext) {
         this.shell = shellContext;
+        TooltipHelper.install(btnAutoEffectiveCost, "Distribute total consumption value across production items");
+        TooltipHelper.bindDynamicText(lblSourceTotal);
+        TooltipHelper.bindDynamicText(lblDestTotal);
         refreshMasters();
         applyF12Config(shell.configSupplier().get());
         resetForm();

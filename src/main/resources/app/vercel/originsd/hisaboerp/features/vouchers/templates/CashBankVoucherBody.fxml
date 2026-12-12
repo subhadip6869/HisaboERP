@@ -15,15 +15,16 @@
 
     <!-- Express Header Cash / Bank Account Bar with Live Cur Bal & Projected Closing -->
     <VBox styleClass="inline-helper-bar" spacing="4">
-        <HBox alignment="CENTER_LEFT" spacing="10">
-            <Label fx:id="lblHeaderAccount" text="Paid From (Cash / Bank):" style="-fx-font-weight: bold;" minWidth="185"/>
-            <ComboBox fx:id="cmbHeaderAccount" prefWidth="300" HBox.hgrow="ALWAYS" maxWidth="Infinity"
-                      promptText="Select Cash or Bank Account..."/>
+        <HBox alignment="BOTTOM_LEFT" spacing="10">
+            <VBox spacing="2" HBox.hgrow="ALWAYS">
+                <Label fx:id="lblHeaderAccount" text="Paid From (Cash / Bank):" minWidth="-Infinity"
+                       style="-fx-font-weight: bold; -fx-font-size: 11px;"/>
+                <ComboBox fx:id="cmbHeaderAccount" maxWidth="Infinity" promptText="Select Cash or Bank Account..."/>
+            </VBox>
             <Button fx:id="btnHeaderBankDetails" text="Bank Details" styleClass="top-icon-btn"
-                    onAction="#onHeaderBankDetailsClick" focusTraversable="false"/>
+                    minWidth="-Infinity" onAction="#onHeaderBankDetailsClick" focusTraversable="false"/>
         </HBox>
         <HBox alignment="CENTER_LEFT" spacing="12">
-            <Region minWidth="195"/>
             <Label fx:id="lblHeaderBalanceHint" text="Select Cash or Bank account to view balance" styleClass="balance-hint-label"/>
             <Region HBox.hgrow="ALWAYS"/>
             <Label fx:id="lblHeaderBankSummary" text="" styleClass="secondary-text"/>
@@ -47,7 +48,7 @@
     </VBox>
 
     <HBox alignment="CENTER_LEFT" spacing="10">
-        <Button text="+ Add Line" styleClass="top-icon-btn" onAction="#onAddRowClick" focusTraversable="false"/>
+        <Button text="+ Add Line" styleClass="top-icon-btn" minWidth="-Infinity" onAction="#onAddRowClick" focusTraversable="false"/>
         <Label fx:id="lblModeNote" text="Enter advances; blank Enter on next row moves to Narration; Alt+C creates Ledger."
                styleClass="secondary-text"/>
     </HBox>

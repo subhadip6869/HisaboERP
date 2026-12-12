@@ -23,6 +23,7 @@ import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherTemplateMod
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherTypeRuleRegistry;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -134,6 +135,20 @@ public class AccountingInvoiceVoucherController implements VoucherFormController
         SearchableComboBoxSupport.install(cmbSgstLedger, l -> l == null ? "" : l.name());
         SearchableComboBoxSupport.install(cmbIgstLedger, l -> l == null ? "" : l.name());
         SearchableComboBoxSupport.install(cmbRoundOffLedger, l -> l == null ? "" : l.name());
+
+        TooltipHelper.bindDynamicValue(cmbPartyLedger, "Select Party / Cash / Bank Ledger (Alt+C to create)");
+        TooltipHelper.bindDynamicValue(cmbCgstLedger, "Select CGST Duty Ledger");
+        TooltipHelper.bindDynamicValue(cmbSgstLedger, "Select SGST Duty Ledger");
+        TooltipHelper.bindDynamicValue(cmbIgstLedger, "Select IGST Duty Ledger");
+        TooltipHelper.bindDynamicValue(cmbRoundOffLedger, "Select Round-Off Ledger");
+        TooltipHelper.bindDynamicValue(cmbNoteReason, "Select Credit/Debit Note statutory reason");
+        TooltipHelper.bindDynamicText(lblSupplyType);
+        TooltipHelper.bindDynamicText(lblPartyBalanceHint);
+        TooltipHelper.bindDynamicText(lblCreditLimitWarning);
+        TooltipHelper.installOnTextField(txtPosStateCode, "2-digit GST Place of Supply State Code");
+        TooltipHelper.installOnTextField(txtSupplierInvNo, "Supplier Invoice / Bill Number");
+        TooltipHelper.installOnTextField(txtOrigInvNo, "Original Sales/Purchase Invoice Number");
+        TooltipHelper.installOnTextField(txtRoundOff, "Manual or Auto Round-Off adjustment");
 
         cmbPartyLedger.valueProperty().addListener((obs, o, party) -> {
             if (party != null) {

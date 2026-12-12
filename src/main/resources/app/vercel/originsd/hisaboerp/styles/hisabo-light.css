@@ -623,5 +623,18 @@
     -fx-padding: 0 2 0 2;
 }
 
+.tooltip {
+    -fx-background-color: #0F172A;
+    -fx-text-fill: #F8FAFC;
+    -fx-border-color: #334155;
+    -fx-border-width: 1px;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
+    -fx-font-size: 12px;
+    -fx-padding: 6px 10px;
+    -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.25), 8, 0, 0, 2);
+}
+
+
 
 

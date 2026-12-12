@@ -30,6 +30,7 @@ import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherItemLine;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherItemLine.LineKind;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherTemplateMode;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherTypeRuleRegistry;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -100,6 +101,9 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
     @FXML private Label lblTaxableSummary;
     @FXML private Label lblTaxBreakdown;
     @FXML private Label lblGrandTotal;
+    @FXML private Button btnAddItemRow;
+    @FXML private Button btnAddChargeRow;
+    @FXML private Button btnAutoRoundOff;
 
     private final List<ItemRowSlot> itemSlots = new ArrayList<>();
     private final List<ChargeRowSlot> chargeSlots = new ArrayList<>();
@@ -178,6 +182,24 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
         SearchableComboBoxSupport.install(cmbSgstLedger, l -> l == null ? "" : l.name());
         SearchableComboBoxSupport.install(cmbIgstLedger, l -> l == null ? "" : l.name());
         SearchableComboBoxSupport.install(cmbRoundOffLedger, l -> l == null ? "" : l.name());
+
+        TooltipHelper.bindDynamicValue(cmbPartyLedger, "Select Party / Cash / Bank Ledger (Alt+C to create)");
+        TooltipHelper.bindDynamicValue(cmbAccountingLedger, "Select Sales / Purchase Ledger");
+        TooltipHelper.bindDynamicValue(cmbCgstLedger, "Select CGST Duty Ledger");
+        TooltipHelper.bindDynamicValue(cmbSgstLedger, "Select SGST Duty Ledger");
+        TooltipHelper.bindDynamicValue(cmbIgstLedger, "Select IGST Duty Ledger");
+        TooltipHelper.bindDynamicValue(cmbRoundOffLedger, "Select Round-Off Ledger");
+        TooltipHelper.bindDynamicValue(cmbNoteReason, "Select Credit/Debit Note statutory reason");
+        TooltipHelper.bindDynamicText(lblSupplyType);
+        TooltipHelper.bindDynamicText(lblPartyBalanceHint);
+        TooltipHelper.bindDynamicText(lblCreditLimitWarning);
+        TooltipHelper.installOnTextField(txtPosStateCode, "2-digit GST Place of Supply State Code (e.g., 19 = West Bengal)");
+        TooltipHelper.installOnTextField(txtSupplierInvNo, "Supplier Invoice / Bill Number (required for GSTR-2B ITC)");
+        TooltipHelper.installOnTextField(txtOrigInvNo, "Original Sales/Purchase Invoice Number");
+        TooltipHelper.installOnTextField(txtRoundOff, "Manual or Auto Round-Off adjustment");
+        TooltipHelper.install(btnAddItemRow, "Append a new Stock Item / Service row");
+        TooltipHelper.install(btnAddChargeRow, "Add an extra charge ledger (Freight, Packing, Insurance)");
+        TooltipHelper.install(btnAutoRoundOff, "Automatically round invoice total to nearest ₹ 1.00");
 
         cmbPartyLedger.valueProperty().addListener((obs, o, party) -> onPartyChanged(party));
         cmbPartyLedger.getEditor().addEventFilter(KeyEvent.KEY_PRESSED, event -> {
@@ -665,44 +687,47 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
         });
         SearchableComboBoxSupport.setItems(row.cmbItem, stockItems);
         if (item != null) row.cmbItem.setValue(item);
+        TooltipHelper.bindDynamicValue(row.cmbItem, "Select Stock Item or Service (Alt+C to create)");
 
-        row.txtHsn.setPrefWidth(72);
-        row.txtHsn.setMinWidth(72);
+        row.txtHsn.setPrefWidth(76);
+        row.txtHsn.setMinWidth(76);
         row.txtHsn.setPromptText("HSN");
         if (hsn != null) row.txtHsn.setText(hsn);
 
-        row.cmbGodown.setPrefWidth(105);
-        row.cmbGodown.setMinWidth(105);
+        row.cmbGodown.setPrefWidth(128);
+        row.cmbGodown.setMinWidth(128);
         SearchableComboBoxSupport.install(row.cmbGodown, g -> g == null ? "" : g.name());
         SearchableComboBoxSupport.setItems(row.cmbGodown, godowns);
         if (godown != null) row.cmbGodown.setValue(godown);
         else if (!godowns.isEmpty()) row.cmbGodown.getSelectionModel().selectFirst();
+        TooltipHelper.bindDynamicValue(row.cmbGodown, "Select Godown / Warehouse");
         boolean showGodown = shell.configSupplier().get().showGodownColumn();
         row.cmbGodown.setVisible(showGodown);
         row.cmbGodown.setManaged(showGodown);
 
-        row.txtQty.setPrefWidth(64);
-        row.txtQty.setMinWidth(64);
+        row.txtQty.setPrefWidth(70);
+        row.txtQty.setMinWidth(70);
         row.txtQty.setAlignment(Pos.CENTER_RIGHT);
         row.txtQty.setPromptText("Qty");
         if (qty != null && MoneyUtils.isPositive(qty)) row.txtQty.setText(MoneyUtils.scaleDisplay(qty).toPlainString());
 
-        row.cmbUnit.setPrefWidth(68);
-        row.cmbUnit.setMinWidth(68);
+        row.cmbUnit.setPrefWidth(78);
+        row.cmbUnit.setMinWidth(78);
         SearchableComboBoxSupport.install(row.cmbUnit, u -> u == null ? "" : u.symbol());
+        TooltipHelper.bindDynamicValue(row.cmbUnit, "Unit");
         List<UnitOfMeasure> allowed = item != null ? UnitConversionService.allowedUnitsForItem(item, units) : units;
         SearchableComboBoxSupport.setItems(row.cmbUnit, allowed.isEmpty() ? units : allowed);
         if (unit != null) row.cmbUnit.setValue(unit);
         else if (item != null) units.stream().filter(u -> u.id() == item.unitId()).findFirst().ifPresent(row.cmbUnit::setValue);
 
-        row.txtRate.setPrefWidth(82);
-        row.txtRate.setMinWidth(82);
+        row.txtRate.setPrefWidth(86);
+        row.txtRate.setMinWidth(86);
         row.txtRate.setAlignment(Pos.CENTER_RIGHT);
         row.txtRate.setPromptText("Rate");
         if (rate != null && MoneyUtils.isPositive(rate)) row.txtRate.setText(MoneyUtils.scaleDisplay(rate).toPlainString());
 
-        row.txtDiscount.setPrefWidth(54);
-        row.txtDiscount.setMinWidth(54);
+        row.txtDiscount.setPrefWidth(56);
+        row.txtDiscount.setMinWidth(56);
         row.txtDiscount.setAlignment(Pos.CENTER_RIGHT);
         row.txtDiscount.setPromptText("0");
         if (discPct != null) row.txtDiscount.setText(MoneyUtils.scaleDisplay(discPct).toPlainString());
@@ -710,14 +735,14 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
         row.txtDiscount.setVisible(showDisc);
         row.txtDiscount.setManaged(showDisc);
 
-        row.txtGstRate.setPrefWidth(52);
-        row.txtGstRate.setMinWidth(52);
+        row.txtGstRate.setPrefWidth(64);
+        row.txtGstRate.setMinWidth(64);
         row.txtGstRate.setAlignment(Pos.CENTER_RIGHT);
         row.txtGstRate.setPromptText("GST%");
         if (gstPct != null) row.txtGstRate.setText(MoneyUtils.scaleDisplay(gstPct).toPlainString());
 
-        row.lblTaxable.setPrefWidth(96);
-        row.lblTaxable.setMinWidth(96);
+        row.lblTaxable.setPrefWidth(98);
+        row.lblTaxable.setMinWidth(98);
         row.lblTaxable.setAlignment(Pos.CENTER_RIGHT);
         row.lblTaxable.getStyleClass().add("money-cell");
 

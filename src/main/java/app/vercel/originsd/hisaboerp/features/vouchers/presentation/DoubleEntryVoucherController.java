@@ -27,6 +27,7 @@ import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherTemplateMod
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherTypeRuleRegistry;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -109,6 +110,10 @@ public class DoubleEntryVoucherController implements VoucherFormController {
         boolean isJournal = type == VoucherParentType.JOURNAL;
         journalContextBar.setVisible(isJournal);
         journalContextBar.setManaged(isJournal);
+        TooltipHelper.bindDynamicText(lblCashBankPolicy);
+        TooltipHelper.bindDynamicText(lblStatutoryReason);
+        TooltipHelper.installWithShortcut(btnStatutoryAdj, "Statutory Adjustment", "Alt+J",
+                "Select GST/TDS adjustment reason for this Journal entry");
 
         refreshMasters();
         applyF12Config(shell.configSupplier().get());

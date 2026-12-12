@@ -25,18 +25,18 @@
                 <HBox alignment="CENTER_LEFT" spacing="10">
                     <Label text="Inventory &amp; HSN" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
                     <HBox spacing="2" alignment="CENTER_LEFT" styleClass="coa-segmented-bar">
-                        <ToggleButton fx:id="tbtnStockItems" text="Stock Items" selected="true"
+                        <ToggleButton fx:id="tbtnStockItems" text="Stock Items" selected="true" minWidth="-Infinity"
                                       onAction="#onSwitchViewTab" styleClass="coa-seg-btn" focusTraversable="false"/>
-                        <ToggleButton fx:id="tbtnStockGroups" text="Stock Groups"
+                        <ToggleButton fx:id="tbtnStockGroups" text="Stock Groups" minWidth="-Infinity"
                                       onAction="#onSwitchViewTab" styleClass="coa-seg-btn" focusTraversable="false"/>
-                        <ToggleButton fx:id="tbtnUnits" text="Units of Measure"
+                        <ToggleButton fx:id="tbtnUnits" text="Units of Measure" minWidth="-Infinity"
                                       onAction="#onSwitchViewTab" styleClass="coa-seg-btn" focusTraversable="false"/>
-                        <ToggleButton fx:id="tbtnGodowns" text="Godowns"
+                        <ToggleButton fx:id="tbtnGodowns" text="Godowns" minWidth="-Infinity"
                                       onAction="#onSwitchViewTab" styleClass="coa-seg-btn" focusTraversable="false"/>
                     </HBox>
                     <Region HBox.hgrow="ALWAYS"/>
                     <Button fx:id="btnRefresh" text="Refresh (F5)" onAction="#onRefresh"
-                            styleClass="top-icon-btn" focusTraversable="false"/>
+                            minWidth="-Infinity" styleClass="top-icon-btn" focusTraversable="false"/>
                 </HBox>
 
                 <StackPane fx:id="leftViewStack" VBox.vgrow="ALWAYS">
@@ -232,16 +232,16 @@
             <!-- RIGHT PANEL: Adaptive Stock Item Form -->
             <VBox GridPane.columnIndex="1" spacing="10" styleClass="surface-card">
                 <HBox alignment="CENTER_LEFT" spacing="8">
-                    <Label fx:id="lblFormMode" text="Create New Stock Item"
+                    <Label fx:id="lblFormMode" text="Create New Stock Item" minWidth="-Infinity"
                            styleClass="voucher-type-badge, voucher-badge-receipt"/>
                     <Region HBox.hgrow="ALWAYS"/>
                     <Button fx:id="btnNewItem" text="New / Cancel (Esc)" onAction="#onNewItem"
-                            styleClass="top-icon-btn" focusTraversable="false"/>
+                            minWidth="-Infinity" styleClass="top-icon-btn" focusTraversable="false"/>
                     <Button fx:id="btnSaveItem" text="Save Stock Item (Ctrl+A)" onAction="#onSaveItem"
-                            styleClass="top-icon-btn" focusTraversable="false"/>
+                            minWidth="-Infinity" styleClass="top-icon-btn" focusTraversable="false"/>
                 </HBox>
 
-                <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="coa-scroll-clean">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" styleClass="coa-scroll-clean">
                     <VBox spacing="12">
                         <padding><Insets top="4" right="4" bottom="8" left="2"/></padding>
 

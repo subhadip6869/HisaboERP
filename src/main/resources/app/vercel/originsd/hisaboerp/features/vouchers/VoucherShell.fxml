@@ -8,13 +8,11 @@
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
-<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <VBox xmlns="http://javafx.com/javafx/21"
       xmlns:fx="http://javafx.com/fxml/1"
@@ -22,45 +20,42 @@
       spacing="10">
     <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
 
-    <GridPane hgap="12" vgap="12" VBox.vgrow="ALWAYS">
-        <columnConstraints>
-            <ColumnConstraints percentWidth="68"/>
-            <ColumnConstraints percentWidth="32"/>
-        </columnConstraints>
-        <rowConstraints>
-            <RowConstraints vgrow="ALWAYS"/>
-        </rowConstraints>
-
+    <HBox spacing="12" VBox.vgrow="ALWAYS">
         <!-- Left: Shared Voucher Shell + Dynamic Body + Slide-out F12 Drawer -->
-        <VBox fx:id="formContainer" GridPane.columnIndex="0" styleClass="surface-card" spacing="8">
+        <VBox fx:id="formContainer" HBox.hgrow="ALWAYS" styleClass="surface-card" spacing="8">
 
             <!-- Shared Top Voucher Header -->
             <HBox alignment="CENTER_LEFT" spacing="8">
-                <Label fx:id="lblVoucherBadge" text="F5" styleClass="voucher-type-badge"/>
-                <Label fx:id="lblVoucherHeader" text="Payment Voucher" style="-fx-font-weight: bold; -fx-font-size: 15px;"/>
+                <Label fx:id="lblVoucherBadge" text="F5" styleClass="voucher-type-badge" minWidth="-Infinity"/>
+                <Label fx:id="lblVoucherHeader" text="Payment Voucher" minWidth="-Infinity"
+                       style="-fx-font-weight: bold; -fx-font-size: 15px;"/>
                 <Label fx:id="lblVoucherHint" text="" styleClass="secondary-text" style="-fx-font-size: 11.5px;"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Button fx:id="btnToggleMode" text="Mode (Ctrl+H)" styleClass="voucher-mode-pill"
-                        onAction="#onToggleModeAction" focusTraversable="false"/>
+                        minWidth="-Infinity" onAction="#onToggleModeAction" focusTraversable="false"/>
                 <Button fx:id="btnConfigure" text="Configure (F12)" styleClass="top-icon-btn"
-                        onAction="#onToggleF12Drawer" focusTraversable="false"/>
+                        minWidth="-Infinity" onAction="#onToggleF12Drawer" focusTraversable="false"/>
                 <Button fx:id="btnQuickMaster" text="+ Master (Alt+C)" styleClass="top-icon-btn"
-                        onAction="#onQuickCreateMaster" focusTraversable="false"/>
+                        minWidth="-Infinity" onAction="#onQuickCreateMaster" focusTraversable="false"/>
                 <Button fx:id="btnPrintVoucher" text="Print (Alt+P)" styleClass="top-icon-btn"
-                        onAction="#onPrintVoucher" focusTraversable="false"/>
+                        minWidth="-Infinity" onAction="#onPrintVoucher" focusTraversable="false"/>
+                <Button fx:id="btnToggleRecent" text="Recent (Ctrl+L)" styleClass="top-icon-btn"
+                        minWidth="-Infinity" onAction="#onToggleRecentDrawer" focusTraversable="false">
+                    <graphic><FontIcon iconLiteral="bi-clock-history" iconSize="13"/></graphic>
+                </Button>
             </HBox>
 
             <!-- Voucher Number, Date (F2) & Reference Bar -->
             <HBox alignment="CENTER_LEFT" spacing="10">
-                <Label text="Vch No:"/>
+                <Label text="Vch No:" minWidth="-Infinity"/>
                 <TextField fx:id="txtVoucherNumber" prefWidth="95" promptText="(Auto)"/>
                 <Button fx:id="btnNumberMode" text="Auto" styleClass="top-icon-btn"
-                        onAction="#onToggleNumberMode" focusTraversable="false"/>
-                <Label text="Date (F2):"/>
+                        minWidth="-Infinity" onAction="#onToggleNumberMode" focusTraversable="false"/>
+                <Label text="Date (F2):" minWidth="-Infinity"/>
                 <DatePicker fx:id="dpVoucherDate" prefWidth="128"/>
-                <Label text="Ref No:"/>
+                <Label text="Ref No:" minWidth="-Infinity"/>
                 <TextField fx:id="txtRefNo" prefWidth="140" promptText="Ref / Cheque / Bill #"/>
-                <Label text="Ref Date:"/>
+                <Label text="Ref Date:" minWidth="-Infinity"/>
                 <DatePicker fx:id="dpRefDate" prefWidth="122"/>
             </HBox>
 
@@ -74,9 +69,10 @@
                       prefWidth="265" minWidth="265" maxWidth="265"
                       visible="false" managed="false">
                     <HBox alignment="CENTER_LEFT" spacing="8">
-                        <Label text="F12 Configuration" styleClass="f12-drawer-title"/>
+                        <Label text="F12 Configuration" styleClass="f12-drawer-title" minWidth="-Infinity"/>
                         <Region HBox.hgrow="ALWAYS"/>
-                        <Button text="×" styleClass="top-icon-btn" onAction="#onCloseF12Drawer" focusTraversable="false"/>
+                        <Button text="×" styleClass="top-icon-btn" minWidth="-Infinity"
+                                onAction="#onCloseF12Drawer" focusTraversable="false"/>
                     </HBox>
                     <Label fx:id="lblF12Subtitle" text="Per-company settings" styleClass="secondary-text"/>
                     <Separator/>
@@ -89,8 +85,8 @@
 
             <!-- Live Totals & Status Footer -->
             <HBox alignment="CENTER_LEFT" spacing="14">
-                <Label fx:id="lblTotalLeft" text="Total Dr: ₹ 0.00" styleClass="debit-text"/>
-                <Label fx:id="lblTotalRight" text="Total Cr: ₹ 0.00" styleClass="credit-text"/>
+                <Label fx:id="lblTotalLeft" text="Total Dr: ₹ 0.00" styleClass="debit-text" minWidth="-Infinity"/>
+                <Label fx:id="lblTotalRight" text="Total Cr: ₹ 0.00" styleClass="credit-text" minWidth="-Infinity"/>
                 <Label fx:id="lblDiff" text="Enter amounts" styleClass="secondary-text"/>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Label fx:id="lblExtraSummary" text="" styleClass="secondary-text"/>
@@ -98,36 +94,64 @@
 
             <!-- Narration & Action Footer -->
             <HBox alignment="CENTER_LEFT" spacing="8">
-                <Label text="Narration:"/>
+                <Label text="Narration:" minWidth="-Infinity"/>
                 <TextField fx:id="txtNarration" promptText="Being transaction recorded... (Enter to Accept)" HBox.hgrow="ALWAYS"/>
                 <Button fx:id="btnCancelAlter" text="Cancel Alter" styleClass="top-icon-btn"
-                        onAction="#onCancelAlter" visible="false" managed="false"/>
-                <Button text="Clear" styleClass="top-icon-btn" onAction="#onClearForm" focusTraversable="false"/>
-                <Button fx:id="btnSaveVoucher" text="Save (Ctrl+A)" styleClass="brand-primary-btn" onAction="#onSaveVoucher"/>
+                        minWidth="-Infinity" onAction="#onCancelAlter" visible="false" managed="false"/>
+                <Button fx:id="btnClearForm" text="Clear" styleClass="top-icon-btn"
+                        minWidth="-Infinity" onAction="#onClearForm" focusTraversable="false"/>
+                <Button fx:id="btnSaveVoucher" text="Save (Ctrl+A)" styleClass="brand-primary-btn"
+                        minWidth="-Infinity" onAction="#onSaveVoucher"/>
             </HBox>
 
             <Label fx:id="lblStatus" text="" styleClass="secondary-text"/>
         </VBox>
 
-        <!-- Right: Recent Vouchers Register (Alter Enter / Duplicate Alt+2 / Cancel Alt+X) -->
-        <VBox GridPane.columnIndex="1" styleClass="surface-card" spacing="8">
+        <!-- Right: Collapsible Recent Vouchers Drawer -->
+        <VBox fx:id="recentDrawer" styleClass="surface-card" spacing="8"
+              prefWidth="340" minWidth="300" maxWidth="400">
+            <!-- Row 1: Title + Refresh / Collapse -->
             <HBox alignment="CENTER_LEFT" spacing="6">
-                <Label text="Recent Vouchers" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+                <Label text="Recent Vouchers" minWidth="-Infinity"
+                       style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
                 <Region HBox.hgrow="ALWAYS"/>
-                <Button text="Alter" styleClass="top-icon-btn" onAction="#onAlterSelected"/>
-                <Button text="Dup (Alt+2)" styleClass="top-icon-btn" onAction="#onDuplicateSelected"/>
-                <Button text="Cancel (Alt+X)" styleClass="top-icon-btn" onAction="#onCancelSelected"/>
-                <Button text="Print" styleClass="top-icon-btn" onAction="#onPrintSelected"/>
+                <Button fx:id="btnRefreshRecent" styleClass="top-icon-btn" minWidth="-Infinity"
+                        onAction="#onRefreshRecent" focusTraversable="false">
+                    <graphic><FontIcon iconLiteral="bi-arrow-clockwise" iconSize="13"/></graphic>
+                </Button>
+                <Button fx:id="btnCollapseRecent" text="×" styleClass="top-icon-btn" minWidth="-Infinity"
+                        onAction="#onToggleRecentDrawer" focusTraversable="false"/>
             </HBox>
-            <TableView fx:id="tblRecent" minHeight="260" prefHeight="340" VBox.vgrow="ALWAYS">
+
+            <!-- Row 2: Compact Ikonli Action Toolbar -->
+            <HBox alignment="CENTER_LEFT" spacing="6">
+                <Button fx:id="btnAlterRecent" text="Alter" styleClass="top-icon-btn" minWidth="-Infinity"
+                        onAction="#onAlterSelected" focusTraversable="false">
+                    <graphic><FontIcon iconLiteral="bi-pencil-square" iconSize="12"/></graphic>
+                </Button>
+                <Button fx:id="btnDupRecent" text="Dup" styleClass="top-icon-btn" minWidth="-Infinity"
+                        onAction="#onDuplicateSelected" focusTraversable="false">
+                    <graphic><FontIcon iconLiteral="bi-files" iconSize="12"/></graphic>
+                </Button>
+                <Button fx:id="btnCancelRecent" text="Cancel" styleClass="top-icon-btn" minWidth="-Infinity"
+                        onAction="#onCancelSelected" focusTraversable="false">
+                    <graphic><FontIcon iconLiteral="bi-x-circle" iconSize="12"/></graphic>
+                </Button>
+                <Button fx:id="btnPrintRecent" text="Print" styleClass="top-icon-btn" minWidth="-Infinity"
+                        onAction="#onPrintSelected" focusTraversable="false">
+                    <graphic><FontIcon iconLiteral="bi-printer" iconSize="12"/></graphic>
+                </Button>
+            </HBox>
+
+            <TableView fx:id="tblRecent" minHeight="260" VBox.vgrow="ALWAYS">
                 <columns>
                     <TableColumn fx:id="colVchNo" text="No." prefWidth="52"/>
-                    <TableColumn fx:id="colVchType" text="Type" prefWidth="85"/>
-                    <TableColumn fx:id="colVchDate" text="Date" prefWidth="85"/>
-                    <TableColumn fx:id="colVchAmount" text="Amount" prefWidth="95"/>
-                    <TableColumn fx:id="colVchStatus" text="Status" prefWidth="72"/>
+                    <TableColumn fx:id="colVchType" text="Type" prefWidth="78"/>
+                    <TableColumn fx:id="colVchDate" text="Date" prefWidth="78"/>
+                    <TableColumn fx:id="colVchAmount" text="Amount" prefWidth="82"/>
+                    <TableColumn fx:id="colVchStatus" text="Status" prefWidth="64"/>
                 </columns>
             </TableView>
         </VBox>
-    </GridPane>
+    </HBox>
 </VBox>

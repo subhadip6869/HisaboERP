@@ -15,12 +15,12 @@
     <!-- Journal Statutory Adjustment & Cash/Bank Restriction Indicator Bar -->
     <HBox fx:id="journalContextBar" styleClass="statutory-bar" alignment="CENTER_LEFT" spacing="10"
           visible="false" managed="false">
-        <Label text="Journal Rules:" style="-fx-font-weight: bold;"/>
+        <Label text="Journal Rules:" minWidth="-Infinity" style="-fx-font-weight: bold;"/>
         <Label fx:id="lblCashBankPolicy" text="Cash &amp; Bank ledgers blocked (toggle in F12)" styleClass="secondary-text"/>
         <Region HBox.hgrow="ALWAYS"/>
         <Label fx:id="lblStatutoryReason" text="Regular Journal" styleClass="secondary-text"/>
         <Button fx:id="btnStatutoryAdj" text="Stat Adj (Alt+J)" styleClass="top-icon-btn"
-                onAction="#onStatutoryAdjustmentClick" focusTraversable="false"/>
+                minWidth="-Infinity" onAction="#onStatutoryAdjustmentClick" focusTraversable="false"/>
     </HBox>
 
     <!-- Double-Entry Grid -->

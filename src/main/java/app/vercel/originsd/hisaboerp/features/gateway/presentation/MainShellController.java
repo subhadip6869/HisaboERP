@@ -31,6 +31,7 @@ import app.vercel.originsd.hisaboerp.features.reports.presentation.ReportsContro
 import app.vercel.originsd.hisaboerp.features.updates.presentation.UpdateDialog;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.OpenVoucherForAlterEvent;
 import app.vercel.originsd.hisaboerp.features.vouchers.presentation.VoucherShellController;
+import app.vercel.originsd.hisaboerp.shared.ui.TooltipHelper;
 import javafx.application.Platform;
 import javafx.event.EventHandler;
 import javafx.fxml.FXML;
@@ -73,13 +74,17 @@ public class MainShellController {
     private static final DateTimeFormatter FULL_DATE_FMT = DateTimeFormatter.ofPattern("EEEE, d-MMM-yyyy");
 
     @FXML private BorderPane rootPane;
+    @FXML private Button btnToggleRail;
     @FXML private Button btnCompanyFyPill;
     @FXML private TextField txtQuickJump;
     @FXML private Button btnPrint;
     @FXML private Button btnExport;
     @FXML private Button btnImport;
     @FXML private Button btnFeatures;
+    @FXML private Button btnSettings;
+    @FXML private Button btnUpdates;
     @FXML private Button btnThemeToggle;
+    @FXML private Button btnSelectCompany;
 
     @FXML private VBox navRail;
     @FXML private Label secOverview;
@@ -183,6 +188,39 @@ public class MainShellController {
         context.getEventBus().subscribe(OpenReportDrillDownEvent.class, this::onOpenReportDrillDown);
         autoOpenLastCompany();
         installOutsideClickFocusClearer();
+        installShellTooltips();
+    }
+
+    private void installShellTooltips() {
+        TooltipHelper.installWithShortcut(btnToggleRail, "Toggle Navigation Rail", "Ctrl+B", "Expand or collapse the left module sidebar");
+        TooltipHelper.bindDynamicText(btnCompanyFyPill);
+        TooltipHelper.installOnTextField(txtQuickJump, "Quick Jump (Ctrl+K): type a screen, ledger, or voucher number and press Enter");
+        TooltipHelper.installWithShortcut(btnPrint, "Print Active View / Voucher", "Alt+P", "Generate and preview printable PDF output");
+        TooltipHelper.installWithShortcut(btnExport, "Export Data", "E", "Open Tally XML & Excel/PDF export tools");
+        TooltipHelper.installWithShortcut(btnImport, "Import Data", "X", "Import Tally Prime XML masters and vouchers");
+        TooltipHelper.installWithShortcut(btnFeatures, "Company Features", "F11", "Configure GST, Inventory, Cost Centres & Bill-by-Bill options");
+        TooltipHelper.installWithShortcut(btnSettings, "Application Settings", null, "Configure preferences, paths, and defaults");
+        TooltipHelper.installWithShortcut(btnUpdates, "Check for Updates", null, "Check for newer HisaboERP releases");
+        TooltipHelper.installWithShortcut(btnThemeToggle, "Switch Theme", null, "Toggle between Origin Light and Origin Midnight Dark themes");
+        TooltipHelper.installWithShortcut(btnSelectCompany, "Select or Create Company", "F1", "Switch active company or create a new company workspace");
+
+        TooltipHelper.bindDynamicText(lblBreadcrumb);
+        TooltipHelper.bindDynamicText(lblStatusDataPath);
+
+        TooltipHelper.installWithShortcut(navOverview, "Dashboard", "O", "KPI overview, cash/bank summary, and recent activity");
+        TooltipHelper.installWithShortcut(navAccounts, "Accounts & Ledgers", "A", "Chart of Accounts, Account Groups, Hierarchy Tree & Ledgers");
+        TooltipHelper.installWithShortcut(navInventory, "Inventory & HSN", "I", "Stock Items, Alternate Units, Stock Groups, UQC Units & Godowns");
+        TooltipHelper.installWithShortcut(navContra, "Contra Voucher", "F4", "Cash and Bank internal transfers");
+        TooltipHelper.installWithShortcut(navPayment, "Payment Voucher", "F5", "Outgoing payments with Bill-by-Bill & Bank allocation");
+        TooltipHelper.installWithShortcut(navReceipt, "Receipt Voucher", "F6", "Incoming receipts with Bill-by-Bill & Bank allocation");
+        TooltipHelper.installWithShortcut(navJournal, "Journal Voucher", "F7", "Non-cash accounting adjustments & statutory entries");
+        TooltipHelper.installWithShortcut(navSales, "Sales Invoice", "F8", "Item, Service/Accounting & As-Voucher sales billing with GST");
+        TooltipHelper.installWithShortcut(navPurchase, "Purchase Bill", "F9", "Supplier bills, inward stock & Input GST ITC");
+        TooltipHelper.installWithShortcut(navGst, "GST Returns", "G", "GSTR-1, GSTR-3B & HSN/SAC summary returns");
+        TooltipHelper.installWithShortcut(navReports, "Financial Reports", "R", "Trial Balance, P&L, Balance Sheet, Day Book & Stock Summary");
+        TooltipHelper.installWithShortcut(navBanking, "Banking & BRS", "K", "Bank Reconciliation Statement and instrument clearing");
+        TooltipHelper.installWithShortcut(navCompanyInfo, "Company & Backup", "Alt+F3", "Manage companies, financial years, backups & restores");
+        TooltipHelper.installWithShortcut(navDataExchange, "XML Migration", "X", "Tally Prime XML import and data migration");
     }
 
     private void installOutsideClickFocusClearer() {
@@ -430,7 +468,7 @@ public class MainShellController {
     @FXML
     private void onToggleRailAction() {
         railCollapsed = !railCollapsed;
-        double targetWidth = railCollapsed ? 56 : 220;
+        double targetWidth = railCollapsed ? 56 : 240;
         navRail.setPrefWidth(targetWidth);
         navRail.setMaxWidth(targetWidth);
         for (Label sec : navSectionLabels) {
