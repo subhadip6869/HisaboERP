@@ -4,6 +4,8 @@ import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
+import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItemRepository;
+import app.vercel.originsd.hisaboerp.features.inventory.infrastructure.SqliteStockItemRepository;
 import app.vercel.originsd.hisaboerp.features.reports.domain.DrillDownTarget;
 import app.vercel.originsd.hisaboerp.features.reports.domain.FinancialReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportFilter;
@@ -30,9 +32,15 @@ public final class ProfitAndLossReportGenerator implements FinancialReportGenera
     }
 
     private final TransactionManager transactionManager;
+    private final StockItemRepository stockItemRepository;
 
     public ProfitAndLossReportGenerator(TransactionManager transactionManager) {
+        this(transactionManager, new SqliteStockItemRepository(transactionManager));
+    }
+
+    public ProfitAndLossReportGenerator(TransactionManager transactionManager, StockItemRepository stockItemRepository) {
         this.transactionManager = Objects.requireNonNull(transactionManager);
+        this.stockItemRepository = Objects.requireNonNull(stockItemRepository);
     }
 
     @Override
@@ -46,6 +54,19 @@ public final class ProfitAndLossReportGenerator implements FinancialReportGenera
         List<ReportRow> rows = new ArrayList<>();
         BigDecimal totalExpenses = MoneyUtils.ZERO;
         BigDecimal totalIncomes = MoneyUtils.ZERO;
+
+        BigDecimal openingStock = stockItemRepository.computeTotalOpeningStockValue();
+        if (MoneyUtils.isPositive(openingStock)) {
+            totalExpenses = MoneyUtils.add(totalExpenses, openingStock);
+            rows.add(new ReportRow(
+                    "Opening Stock",
+                    "Trading Account (Inventory)",
+                    openingStock,
+                    MoneyUtils.ZERO,
+                    null,
+                    null
+            ));
+        }
 
         for (LedgerAgg agg : aggregates) {
             BigDecimal netSigned = MoneyUtils.subtract(agg.drSum(), agg.crSum());
@@ -63,6 +84,19 @@ public final class ProfitAndLossReportGenerator implements FinancialReportGenera
                     cr,
                     agg.id(),
                     DrillDownTarget.LEDGER_STATEMENT
+            ));
+        }
+
+        BigDecimal closingStock = stockItemRepository.computeTotalClosingStockValue(filter.toDate());
+        if (MoneyUtils.isPositive(closingStock)) {
+            totalIncomes = MoneyUtils.add(totalIncomes, closingStock);
+            rows.add(new ReportRow(
+                    "Closing Stock",
+                    "Trading Account (Inventory)",
+                    MoneyUtils.ZERO,
+                    closingStock,
+                    null,
+                    null
             ));
         }
 
@@ -114,8 +148,8 @@ public final class ProfitAndLossReportGenerator implements FinancialReportGenera
      * Computes exact Net Profit (positive) or Net Loss (negative) for the given period.
      */
     public BigDecimal computeNetProfit(ReportFilter filter) {
-        BigDecimal totalExpenses = MoneyUtils.ZERO;
-        BigDecimal totalIncomes = MoneyUtils.ZERO;
+        BigDecimal totalExpenses = stockItemRepository.computeTotalOpeningStockValue();
+        BigDecimal totalIncomes = stockItemRepository.computeTotalClosingStockValue(filter.toDate());
         for (LedgerAgg agg : loadPeriodAggregates(filter)) {
             BigDecimal netSigned = MoneyUtils.subtract(agg.drSum(), agg.crSum());
             if (netSigned.signum() > 0) {

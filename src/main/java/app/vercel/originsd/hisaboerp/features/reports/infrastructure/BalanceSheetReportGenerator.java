@@ -7,6 +7,7 @@ import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.OpeningBalanceReconciler;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.OpeningBalanceReconciler.OpeningBalanceEntry;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.OpeningBalanceReconciler.OpeningBalanceSummary;
+import app.vercel.originsd.hisaboerp.features.inventory.infrastructure.SqliteStockItemRepository;
 import app.vercel.originsd.hisaboerp.features.reports.domain.DrillDownTarget;
 import app.vercel.originsd.hisaboerp.features.reports.domain.FinancialReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportFilter;
@@ -84,6 +85,20 @@ public final class BalanceSheetReportGenerator implements FinancialReportGenerat
                             DrillDownTarget.LEDGER_STATEMENT
                     ));
                 }
+            }
+
+            BigDecimal closingStockValue = new SqliteStockItemRepository(transactionManager)
+                    .computeTotalClosingStockValue(filter.toDate());
+            if (MoneyUtils.isPositive(closingStockValue)) {
+                totalAssetsDr = MoneyUtils.add(totalAssetsDr, closingStockValue);
+                rows.add(new ReportRow(
+                        "Closing Stock",
+                        "Current Assets (Inventory)",
+                        closingStockValue,
+                        MoneyUtils.ZERO,
+                        null,
+                        null
+                ));
             }
 
             if (!MoneyUtils.isZero(netProfit)) {

@@ -351,7 +351,7 @@ class XmlAndReportExportTest {
         Files.writeString(combinedPath, combinedXml, java.nio.charset.StandardCharsets.UTF_8);
 
         ImportSummary summary = XmlDataExchangeService.importAutoXml(combinedPath, acct, inv, vch);
-        assertThat(summary.importedCount()).isEqualTo(5); // 2 ledgers + 1 unit + 1 stock item + 1 posted voucher
+        assertThat(summary.importedCount()).isEqualTo(4); // 2 ledgers + 1 stock item + 1 posted voucher (Box unit pre-seeded)
         assertThat(summary.skippedCount()).isEqualTo(1);  // cancelled voucher
 
         Ledger buyer = ledgerRepo.findByName("Acme Buyer").orElseThrow();

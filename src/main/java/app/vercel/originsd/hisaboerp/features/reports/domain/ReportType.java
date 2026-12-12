@@ -1,7 +1,7 @@
 package app.vercel.originsd.hisaboerp.features.reports.domain;
 
 /**
- * Supported financial & statutory report types.
+ * Supported financial, inventory, &amp; statutory report types.
  */
 public enum ReportType {
     TRIAL_BALANCE("Trial Balance"),
@@ -9,7 +9,10 @@ public enum ReportType {
     PROFIT_AND_LOSS("Profit & Loss A/c"),
     DAY_BOOK("Day Book"),
     LEDGER_STATEMENT("Ledger Statement"),
+    STOCK_SUMMARY("Stock Summary"),
+    ITEM_STOCK_LEDGER("Item Stock Ledger"),
     GSTR_1("GSTR-1 (Outward Supplies)"),
+    GSTR1_HSN_SUMMARY("GSTR-1 HSN/SAC Summary"),
     GSTR_3B("GSTR-3B (Tax Summary)");
 
     private final String title;

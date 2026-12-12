@@ -5,5 +5,6 @@ package app.vercel.originsd.hisaboerp.features.reports.domain;
  */
 public enum DrillDownTarget {
     LEDGER_STATEMENT,
+    ITEM_STOCK_LEDGER,
     VOUCHER
 }

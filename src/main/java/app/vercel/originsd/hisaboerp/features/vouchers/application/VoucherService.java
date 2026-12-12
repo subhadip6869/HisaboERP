@@ -340,7 +340,16 @@ public final class VoucherService {
         if (!hasPhysicalItems) {
             return draft;
         }
-        List<VoucherInventoryEntry> mapped = InventoryMovementMapper.fromInvoiceItemLines(type, draft.itemLines());
+        Set<Long> serviceItemIds = new LinkedHashSet<>();
+        for (VoucherItemLine line : draft.itemLines()) {
+            if (line.stockItemId() != null) {
+                stockItemRepository.findItemById(line.stockItemId())
+                        .filter(StockItem::isService)
+                        .ifPresent(s -> serviceItemIds.add(s.id()));
+            }
+        }
+        List<VoucherInventoryEntry> mapped = InventoryMovementMapper.fromInvoiceItemLines(
+                type, draft.itemLines(), serviceItemIds);
         return new Voucher(
                 draft.id(), draft.voucherNumber(), draft.voucherTypeId(), draft.voucherTypeCode(),
                 draft.voucherDate(), draft.effectiveDate(), draft.referenceNo(), draft.referenceDate(),

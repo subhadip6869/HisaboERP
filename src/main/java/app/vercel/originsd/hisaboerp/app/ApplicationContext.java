@@ -24,8 +24,11 @@ import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.BalanceSheetReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.DayBookReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.GstSummaryReportGenerator;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.Gstr1HsnSummaryReportGenerator;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.ItemStockLedgerReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.LedgerStatementReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.ProfitAndLossReportGenerator;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.StockSummaryReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.TrialBalanceReportGenerator;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.BillAllocationService;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.VoucherPostingOrchestrator;
@@ -185,14 +188,18 @@ public final class ApplicationContext {
             var tm = session.getTransactionManager();
             SqliteLedgerRepository ledgerRepo = new SqliteLedgerRepository(tm);
             SqliteVoucherRepository voucherRepo = new SqliteVoucherRepository(tm);
-            ProfitAndLossReportGenerator pnl = new ProfitAndLossReportGenerator(tm);
+            SqliteStockItemRepository stockRepo = new SqliteStockItemRepository(tm);
+            ProfitAndLossReportGenerator pnl = new ProfitAndLossReportGenerator(tm, stockRepo);
             return new ReportService(java.util.List.of(
                     new TrialBalanceReportGenerator(ledgerRepo),
                     pnl,
                     new BalanceSheetReportGenerator(tm, pnl),
                     new DayBookReportGenerator(voucherRepo),
                     new LedgerStatementReportGenerator(ledgerRepo, tm),
+                    new StockSummaryReportGenerator(stockRepo),
+                    new ItemStockLedgerReportGenerator(stockRepo, tm),
                     new GstSummaryReportGenerator(ReportType.GSTR_1, tm),
+                    new Gstr1HsnSummaryReportGenerator(tm),
                     new GstSummaryReportGenerator(ReportType.GSTR_3B, tm)
             ));
         });

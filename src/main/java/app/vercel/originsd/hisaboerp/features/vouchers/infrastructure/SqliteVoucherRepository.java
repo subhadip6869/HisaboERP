@@ -261,8 +261,9 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                     voucher_id, line_no, line_kind, stock_item_id, item_name,
                     ledger_id, godown_id, hsn_sac_code, quantity, unit_symbol,
                     rate, discount_percent, taxable_amount, gst_rate,
-                    cgst_amount, sgst_amount, igst_amount, cess_amount, total_amount
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    cgst_amount, sgst_amount, igst_amount, cess_amount, total_amount,
+                    billed_unit_id, billed_qty, base_qty
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         try (PreparedStatement ps = conn.prepareStatement(itemLineSql)) {
             for (int i = 0; i < voucher.itemLines().size(); i++) {
@@ -286,6 +287,9 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                 ps.setString(17, MoneyUtils.toDbString(il.igstAmount()));
                 ps.setString(18, MoneyUtils.toDbString(il.cessAmount()));
                 ps.setString(19, MoneyUtils.toDbString(il.totalAmount()));
+                setNullableLong(ps, 20, il.billedUnitId());
+                ps.setString(21, MoneyUtils.toDbString(il.billedQty()));
+                ps.setString(22, MoneyUtils.toDbString(il.baseQty()));
                 ps.executeUpdate();
             }
         }
@@ -695,7 +699,8 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                        vil.hsn_sac_code, vil.quantity, vil.unit_symbol,
                        vil.rate, vil.discount_percent, vil.taxable_amount,
                        vil.gst_rate, vil.cgst_amount, vil.sgst_amount,
-                       vil.igst_amount, vil.cess_amount, vil.total_amount
+                       vil.igst_amount, vil.cess_amount, vil.total_amount,
+                       vil.billed_unit_id, vil.billed_qty, vil.base_qty
                 FROM voucher_item_lines vil
                 LEFT JOIN stock_items si ON si.id = vil.stock_item_id
                 LEFT JOIN ledgers l ON l.id = vil.ledger_id
@@ -729,7 +734,10 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                             MoneyUtils.of(rs.getString("sgst_amount")),
                             MoneyUtils.of(rs.getString("igst_amount")),
                             MoneyUtils.of(rs.getString("cess_amount")),
-                            MoneyUtils.of(rs.getString("total_amount"))
+                            MoneyUtils.of(rs.getString("total_amount")),
+                            getNullableLong(rs, "billed_unit_id"),
+                            MoneyUtils.of(rs.getString("billed_qty")),
+                            MoneyUtils.of(rs.getString("base_qty"))
                     ));
                 }
             }

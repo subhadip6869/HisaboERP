@@ -55,6 +55,7 @@ public class ReportsController implements ViewLifecycle {
 
     private ApplicationContext context;
     private ReportResult currentResult;
+    private Long selectedStockItemId;
 
     public void initializeContext(ApplicationContext context, ReportType initialType) {
         initializeContext(context, initialType, null, null, null);
@@ -68,6 +69,7 @@ public class ReportsController implements ViewLifecycle {
             LocalDate toDate
     ) {
         this.context = context;
+        this.selectedStockItemId = initialType == ReportType.ITEM_STOCK_LEDGER ? initialLedgerId : null;
 
         cmbReportType.setItems(FXCollections.observableArrayList(ReportType.values()));
         cmbReportType.setValue(initialType != null ? initialType : ReportType.TRIAL_BALANCE);
@@ -169,6 +171,24 @@ public class ReportsController implements ViewLifecycle {
                 colDebit.setText("Debit (₹)");
                 colCredit.setText("Credit (₹)");
             }
+            case STOCK_SUMMARY -> {
+                colParticulars.setText("Stock Item (Unit)");
+                colCategory.setText("Group | Op / In / Out / Avg Cost");
+                colDebit.setText("Closing Qty");
+                colCredit.setText("Closing Value (₹)");
+            }
+            case ITEM_STOCK_LEDGER -> {
+                colParticulars.setText("Date & Voucher No.");
+                colCategory.setText("Movement | Rate & Value");
+                colDebit.setText("Inward Qty");
+                colCredit.setText("Outward Qty");
+            }
+            case GSTR1_HSN_SUMMARY -> {
+                colParticulars.setText("HSN / SAC (UQC)");
+                colCategory.setText("Qty | IGST / CGST / SGST / Cess");
+                colDebit.setText("Taxable Value (₹)");
+                colCredit.setText("Total Value (₹)");
+            }
             case GSTR_1, GSTR_3B -> {
                 colParticulars.setText("Invoice Date & No.");
                 colCategory.setText("Supply Type & POS");
@@ -188,11 +208,13 @@ public class ReportsController implements ViewLifecycle {
         }
         LocalDate from = dpFrom.getValue() != null ? dpFrom.getValue() : FinancialYear.current().getStartDate();
         LocalDate to = dpTo.getValue() != null ? dpTo.getValue() : FinancialYear.current().getEndDate();
-        Long ledgerId = cmbLedger.getValue() != null ? cmbLedger.getValue().id() : null;
+        Long targetId = cmbReportType.getValue() == ReportType.ITEM_STOCK_LEDGER
+                ? selectedStockItemId
+                : (cmbLedger.getValue() != null ? cmbLedger.getValue().id() : null);
 
         currentResult = serviceOpt.get().generate(
                 cmbReportType.getValue(),
-                new ReportFilter(from, to, ledgerId, true)
+                new ReportFilter(from, to, targetId, true)
         );
         tblReport.setItems(FXCollections.observableArrayList(currentResult.rows()));
         lblTotalDr.setText("Total Debit: ₹ " + IndianCurrencyFormatter.format(currentResult.totalDebit()));
@@ -208,6 +230,13 @@ public class ReportsController implements ViewLifecycle {
         if (row.drillDownTarget() == DrillDownTarget.LEDGER_STATEMENT) {
             context.getEventBus().publish(new OpenReportDrillDownEvent(
                     ReportType.LEDGER_STATEMENT,
+                    row.drillDownEntityId(),
+                    dpFrom.getValue(),
+                    dpTo.getValue()
+            ));
+        } else if (row.drillDownTarget() == DrillDownTarget.ITEM_STOCK_LEDGER) {
+            context.getEventBus().publish(new OpenReportDrillDownEvent(
+                    ReportType.ITEM_STOCK_LEDGER,
                     row.drillDownEntityId(),
                     dpFrom.getValue(),
                     dpTo.getValue()

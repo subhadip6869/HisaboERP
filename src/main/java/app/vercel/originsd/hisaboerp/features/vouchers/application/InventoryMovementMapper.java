@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Pure domain mapper transforming invoice item lines and Stock Journal consumption/production
@@ -45,6 +46,14 @@ public final class InventoryMovementMapper {
             VoucherParentType voucherType,
             List<VoucherItemLine> itemLines
     ) {
+        return fromInvoiceItemLines(voucherType, itemLines, Set.of());
+    }
+
+    public static List<VoucherInventoryEntry> fromInvoiceItemLines(
+            VoucherParentType voucherType,
+            List<VoucherItemLine> itemLines,
+            Set<Long> serviceItemIds
+    ) {
         if (itemLines == null || itemLines.isEmpty()) {
             return List.of();
         }
@@ -55,7 +64,11 @@ public final class InventoryMovementMapper {
             if (line == null || line.lineKind() != VoucherItemLine.LineKind.ITEM || line.stockItemId() == null) {
                 continue;
             }
-            if (!MoneyUtils.isPositive(line.quantity())) {
+            if (serviceItemIds != null && serviceItemIds.contains(line.stockItemId())) {
+                continue;
+            }
+            BigDecimal movementBaseQty = MoneyUtils.isPositive(line.baseQty()) ? line.baseQty() : line.quantity();
+            if (!MoneyUtils.isPositive(movementBaseQty)) {
                 throw new AccountingValidationException(
                         "Item '" + line.itemName() + "' quantity must be greater than zero.");
             }
@@ -66,7 +79,7 @@ public final class InventoryMovementMapper {
                     line.itemName(),
                     line.godownId(),
                     movementType,
-                    line.quantity(),
+                    movementBaseQty,
                     line.rate(),
                     line.discountPercent(),
                     line.taxableAmount(),

@@ -136,15 +136,19 @@ public final class DefaultCompanySeeder implements CompanySeeder {
 
     private void seedDefaultInventoryMasters(Connection conn) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO godowns (name, is_primary) VALUES ('Main Location', 1)")) {
+                "INSERT OR IGNORE INTO stock_groups (name, parent_id, should_quantities_be_added, is_system_default) VALUES ('Primary', NULL, 1, 1)")) {
             ps.executeUpdate();
         }
-        String unitSql = "INSERT INTO units_of_measure (symbol, formal_name, uqc_code, decimal_places) VALUES (?, ?, ?, ?)";
+        try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT OR IGNORE INTO godowns (name, is_primary) VALUES ('Main Location', 1)")) {
+            ps.executeUpdate();
+        }
+        String unitSql = "INSERT OR IGNORE INTO units_of_measure (symbol, formal_name, uqc_code, decimal_places) VALUES (?, ?, ?, ?)";
         try (PreparedStatement ps = conn.prepareStatement(unitSql)) {
-            insertUnit(ps, "Nos", "Numbers", "NOS-NUMBERS", 0);
-            insertUnit(ps, "Pcs", "Pieces", "PCS-PIECES", 0);
-            insertUnit(ps, "Kg", "Kilograms", "KGS-KILOGRAMS", 3);
-            insertUnit(ps, "Box", "Boxes", "BOX-BOX", 0);
+            insertUnit(ps, "Nos", "Numbers", "NOS", 0);
+            insertUnit(ps, "Pcs", "Pieces", "PCS", 0);
+            insertUnit(ps, "Kg", "Kilograms", "KGS", 3);
+            insertUnit(ps, "Box", "Boxes", "BOX", 0);
         }
     }
 

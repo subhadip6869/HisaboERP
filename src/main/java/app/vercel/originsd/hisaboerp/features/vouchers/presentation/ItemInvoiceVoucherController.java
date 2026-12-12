@@ -14,6 +14,7 @@ import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.Godown;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItem;
+import app.vercel.originsd.hisaboerp.features.inventory.domain.UnitConversionService;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.UnitOfMeasure;
 import app.vercel.originsd.hisaboerp.features.inventory.presentation.QuickInventoryMasterModal;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalculator;
@@ -395,7 +396,12 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
                 type, party, acctLedger, compiledLines, summary,
                 cmbCgstLedger.getValue(), cmbSgstLedger.getValue(), cmbIgstLedger.getValue(), cmbRoundOffLedger.getValue()
         );
-        List<VoucherInventoryEntry> movements = InventoryMovementMapper.fromInvoiceItemLines(type, compiledLines);
+        java.util.Set<Long> serviceIds = stockItems.stream()
+                .filter(StockItem::isService)
+                .map(StockItem::id)
+                .collect(java.util.stream.Collectors.toSet());
+        List<VoucherInventoryEntry> movements = InventoryMovementMapper.fromInvoiceItemLines(
+                type, compiledLines, serviceIds);
 
         return new VoucherDraftData(
                 party.id(), party.name(), txtPosStateCode.getText(),
@@ -450,9 +456,12 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
                     StockItem item = stockItems.stream().filter(s -> s.id() == il.stockItemId()).findFirst().orElse(null);
                     Godown g = il.godownId() == null ? null
                             : godowns.stream().filter(gd -> gd.id() == il.godownId()).findFirst().orElse(null);
-                    UnitOfMeasure u = il.unitSymbol() == null ? null
-                            : units.stream().filter(un -> un.symbol().equalsIgnoreCase(il.unitSymbol())).findFirst().orElse(null);
-                    appendItemRow(item, g, il.hsnSacCode(), il.quantity(), u, il.rate(), il.discountPercent(), il.gstRate());
+                    UnitOfMeasure u = il.billedUnitId() != null
+                            ? units.stream().filter(un -> un.id() == il.billedUnitId()).findFirst().orElse(null)
+                            : (il.unitSymbol() == null ? null
+                            : units.stream().filter(un -> un.symbol().equalsIgnoreCase(il.unitSymbol())).findFirst().orElse(null));
+                    BigDecimal displayQty = MoneyUtils.isPositive(il.billedQty()) ? il.billedQty() : il.quantity();
+                    appendItemRow(item, g, il.hsnSacCode(), displayQty, u, il.rate(), il.discountPercent(), il.gstRate());
                     if (il.ledgerId() != null) {
                         acctOptions.stream().filter(l -> l.id() == il.ledgerId()).findFirst().ifPresent(cmbAccountingLedger::setValue);
                     }
@@ -646,8 +655,14 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
         HBox.setHgrow(row.cmbItem, Priority.ALWAYS);
         row.cmbItem.setMaxWidth(Double.MAX_VALUE);
         row.cmbItem.setPromptText("Stock Item (Alt+C)...");
-        SearchableComboBoxSupport.install(row.cmbItem,
-                i -> i == null ? "" : i.name() + " [Avail: " + MoneyUtils.scaleDisplay(i.currentQty()) + " " + i.unitSymbol() + "]");
+        SearchableComboBoxSupport.install(row.cmbItem, i -> {
+            if (i == null) return "";
+            String sku = i.skuBarcode() != null && !i.skuBarcode().isBlank() ? " [" + i.skuBarcode() + "]" : "";
+            String stockBadge = i.isService()
+                    ? " [Service]"
+                    : " [Avail: " + UnitConversionService.formatDualUnitQty(i.currentQty(), i) + "]";
+            return i.name() + sku + stockBadge;
+        });
         SearchableComboBoxSupport.setItems(row.cmbItem, stockItems);
         if (item != null) row.cmbItem.setValue(item);
 
@@ -675,7 +690,8 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
         row.cmbUnit.setPrefWidth(68);
         row.cmbUnit.setMinWidth(68);
         SearchableComboBoxSupport.install(row.cmbUnit, u -> u == null ? "" : u.symbol());
-        SearchableComboBoxSupport.setItems(row.cmbUnit, units);
+        List<UnitOfMeasure> allowed = item != null ? UnitConversionService.allowedUnitsForItem(item, units) : units;
+        SearchableComboBoxSupport.setItems(row.cmbUnit, allowed.isEmpty() ? units : allowed);
         if (unit != null) row.cmbUnit.setValue(unit);
         else if (item != null) units.stream().filter(u -> u.id() == item.unitId()).findFirst().ifPresent(row.cmbUnit::setValue);
 
@@ -735,22 +751,57 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
             try {
                 row.txtHsn.setText(newItem.hsnSacCode() == null ? "" : newItem.hsnSacCode());
                 row.txtGstRate.setText(MoneyUtils.scaleDisplay(newItem.gstRate()).toPlainString());
+                List<UnitOfMeasure> allowed = UnitConversionService.allowedUnitsForItem(newItem, units);
+                SearchableComboBoxSupport.setItems(row.cmbUnit, allowed.isEmpty() ? units : allowed);
                 units.stream().filter(u -> u.id() == newItem.unitId()).findFirst().ifPresent(row.cmbUnit::setValue);
-                if (row.txtRate.getText() == null || row.txtRate.getText().isBlank()) {
-                    BigDecimal suggestedRate = shell.appContext().createVoucherQueryRepository()
-                            .flatMap(q -> q.findLastItemRate(newItem.id(), shell.strategy().voucherType()))
-                            .filter(MoneyUtils::isPositive)
-                            .orElse(newItem.openingRate());
+                if (newItem.defaultGodownId() != null) {
+                    godowns.stream().filter(g -> g.id() == newItem.defaultGodownId()).findFirst().ifPresent(row.cmbGodown::setValue);
+                }
+
+                BigDecimal stdRate = resolveStandardRate(newItem);
+                if (row.txtRate.getText() == null || row.txtRate.getText().isBlank() || oldItem != null) {
+                    BigDecimal suggestedRate = MoneyUtils.isPositive(stdRate)
+                            ? stdRate
+                            : shell.appContext().createVoucherQueryRepository()
+                                    .flatMap(q -> q.findLastItemRate(newItem.id(), shell.strategy().voucherType()))
+                                    .filter(MoneyUtils::isPositive)
+                                    .orElse(newItem.openingRate());
                     if (MoneyUtils.isPositive(suggestedRate)) {
                         row.txtRate.setText(MoneyUtils.scaleDisplay(suggestedRate).toPlainString());
                     }
                 }
-                BigDecimal baseAvail = VoucherBalancePreviewHelper.getBaseAvailableStock(
-                        shell, baseStockCache, newItem, null);
-                row.cmbItem.setTooltip(new Tooltip("Available Stock: "
-                        + MoneyUtils.scaleDisplay(baseAvail) + " " + newItem.unitSymbol()));
+                if (newItem.isService()) {
+                    row.cmbItem.setTooltip(new Tooltip("Service Item (Non-Inventory, SAC: "
+                            + (newItem.hsnSacCode() == null ? "-" : newItem.hsnSacCode()) + ")"));
+                } else {
+                    BigDecimal baseAvail = VoucherBalancePreviewHelper.getBaseAvailableStock(
+                            shell, baseStockCache, newItem, null);
+                    row.cmbItem.setTooltip(new Tooltip("Available Stock: "
+                            + UnitConversionService.formatDualUnitQty(baseAvail, newItem)));
+                }
             } finally {
                 row.suppressEvents = false;
+            }
+            recalculateAll();
+        });
+
+        row.cmbUnit.valueProperty().addListener((obs, oldU, newU) -> {
+            if (row.suppressEvents || newU == null) return;
+            StockItem item = row.cmbItem.getValue();
+            if (item != null && oldU != null && oldU.id() != newU.id()) {
+                BigDecimal stdBaseRate = resolveStandardRate(item);
+                BigDecimal oldStdForUnit = UnitConversionService.convertRateForUnit(stdBaseRate, oldU.id(), item);
+                BigDecimal currentEntered = parseDecimal(row.txtRate.getText());
+                if (MoneyUtils.isPositive(stdBaseRate)
+                        && (MoneyUtils.isZero(currentEntered) || MoneyUtils.equalsMonetary(currentEntered, oldStdForUnit))) {
+                    BigDecimal converted = UnitConversionService.convertRateForUnit(stdBaseRate, newU.id(), item);
+                    row.suppressEvents = true;
+                    try {
+                        row.txtRate.setText(MoneyUtils.scaleDisplay(converted).toPlainString());
+                    } finally {
+                        row.suppressEvents = false;
+                    }
+                }
             }
             recalculateAll();
         });
@@ -955,12 +1006,15 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
         String pos = txtPosStateCode.getText();
         int lineNo = 1;
 
-        java.util.Map<Long, BigDecimal> totalDraftQtyByItem = new java.util.HashMap<>();
+        java.util.Map<Long, BigDecimal> totalDraftBaseQtyByItem = new java.util.HashMap<>();
         for (ItemRowSlot row : itemSlots) {
             StockItem item = row.cmbItem.getValue();
             BigDecimal qty = parseDecimal(row.txtQty.getText());
-            if (item != null && MoneyUtils.isPositive(qty)) {
-                totalDraftQtyByItem.merge(item.id(), qty, MoneyUtils::add);
+            if (item != null && !item.isService() && MoneyUtils.isPositive(qty)) {
+                UnitOfMeasure u = row.cmbUnit.getValue();
+                Long uId = u != null ? u.id() : item.unitId();
+                BigDecimal baseQty = UnitConversionService.toBaseQty(qty, uId, item);
+                totalDraftBaseQtyByItem.merge(item.id(), baseQty, MoneyUtils::add);
             }
         }
 
@@ -979,16 +1033,27 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
                 }
                 continue;
             }
-            BigDecimal baseAvail = VoucherBalancePreviewHelper.getBaseAvailableStock(
-                    shell, baseStockCache, item, null);
-            BigDecimal totalQtyForItem = totalDraftQtyByItem.getOrDefault(item.id(), MoneyUtils.ZERO);
-            StockProjection stockCheck = isOutward
-                    ? BalanceProjectionEngine.projectStock(baseAvail, totalQtyForItem, MoneyUtils.ZERO)
-                    : BalanceProjectionEngine.projectStock(baseAvail, MoneyUtils.ZERO, totalQtyForItem);
+            UnitOfMeasure u = row.cmbUnit.getValue();
+            Long billedUnitId = u != null ? u.id() : item.unitId();
+            BigDecimal rowBaseQty = item.isService()
+                    ? qty
+                    : UnitConversionService.toBaseQty(qty, billedUnitId, item);
+
+            BigDecimal baseAvail = item.isService()
+                    ? MoneyUtils.ZERO
+                    : VoucherBalancePreviewHelper.getBaseAvailableStock(shell, baseStockCache, item, null);
+            BigDecimal totalBaseQtyForItem = totalDraftBaseQtyByItem.getOrDefault(item.id(), MoneyUtils.ZERO);
+            StockProjection stockCheck = item.isService()
+                    ? new StockProjection(MoneyUtils.ZERO, MoneyUtils.ZERO, MoneyUtils.ZERO, MoneyUtils.ZERO, false)
+                    : (isOutward
+                            ? BalanceProjectionEngine.projectStock(baseAvail, totalBaseQtyForItem, MoneyUtils.ZERO)
+                            : BalanceProjectionEngine.projectStock(baseAvail, MoneyUtils.ZERO, totalBaseQtyForItem));
 
             if (!MoneyUtils.isPositive(qty) || !MoneyUtils.isPositive(rate)) {
                 row.lblTaxable.setText("0.00");
-                row.lblItemMeta.setText("Avail: " + MoneyUtils.scaleDisplay(stockCheck.baseAvailableQty()) + " " + item.unitSymbol());
+                row.lblItemMeta.setText(item.isService()
+                        ? "Service (Non-Inventory)"
+                        : "Avail: " + UnitConversionService.formatDualUnitQty(stockCheck.baseAvailableQty(), item));
                 if (!lenient) {
                     throw new AccountingValidationException("Enter positive Qty and Rate for '" + item.name() + "'.");
                 }
@@ -996,21 +1061,32 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
             }
 
             LineTaxResult res = GstTaxCalculator.calculateLine(qty, rate, disc, gstRate, companyStateCode, pos);
+            BigDecimal cessAmt = MoneyUtils.percentage(res.taxableValue(), item.cessRate());
+            BigDecimal rowTotalWithCess = MoneyUtils.add(res.totalAmount(), cessAmt);
             row.lblTaxable.setText(IndianCurrencyFormatter.format(res.taxableValue()));
 
             String taxNote = res.intraState()
                     ? "CGST ₹ " + IndianCurrencyFormatter.format(res.cgstAmount()) + " + SGST ₹ " + IndianCurrencyFormatter.format(res.sgstAmount())
                     : "IGST ₹ " + IndianCurrencyFormatter.format(res.igstAmount());
-            if (isOutward && stockCheck.negativeStock()) {
-                row.lblItemMeta.setText("⚠ Negative Stock (" + MoneyUtils.scaleDisplay(stockCheck.projectedQty())
-                        + " " + item.unitSymbol() + ") | " + taxNote);
+            if (MoneyUtils.isPositive(cessAmt)) {
+                taxNote += " + Cess ₹ " + IndianCurrencyFormatter.format(cessAmt);
+            }
+            if (item.isService()) {
+                row.lblItemMeta.setText("Service (Non-Inventory) | " + taxNote);
+                row.lblItemMeta.getStyleClass().remove("negative-text");
+                if (!row.lblItemMeta.getStyleClass().contains("balance-hint-label")) {
+                    row.lblItemMeta.getStyleClass().add("balance-hint-label");
+                }
+            } else if (isOutward && stockCheck.negativeStock()) {
+                row.lblItemMeta.setText("⚠ Negative Stock (" + UnitConversionService.formatDualUnitQty(stockCheck.projectedQty(), item)
+                        + ") | " + taxNote);
                 row.lblItemMeta.getStyleClass().remove("balance-hint-label");
                 if (!row.lblItemMeta.getStyleClass().contains("negative-text")) {
                     row.lblItemMeta.getStyleClass().add("negative-text");
                 }
             } else {
-                row.lblItemMeta.setText("Avail: " + MoneyUtils.scaleDisplay(stockCheck.baseAvailableQty())
-                        + " " + item.unitSymbol() + " | " + taxNote);
+                row.lblItemMeta.setText("Avail: " + UnitConversionService.formatDualUnitQty(stockCheck.baseAvailableQty(), item)
+                        + " | " + taxNote);
                 row.lblItemMeta.getStyleClass().remove("negative-text");
                 if (!row.lblItemMeta.getStyleClass().contains("balance-hint-label")) {
                     row.lblItemMeta.getStyleClass().add("balance-hint-label");
@@ -1018,7 +1094,6 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
             }
 
             Godown g = row.cmbGodown.isVisible() ? row.cmbGodown.getValue() : null;
-            UnitOfMeasure u = row.cmbUnit.getValue();
             lines.add(new VoucherItemLine(
                     0L, lineNo++, LineKind.ITEM,
                     item.id(), item.name(),
@@ -1030,7 +1105,8 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
                     qty, u != null ? u.symbol() : item.unitSymbol(),
                     rate, disc, res.taxableValue(), gstRate,
                     res.cgstAmount(), res.sgstAmount(), res.igstAmount(),
-                    MoneyUtils.ZERO, res.totalAmount()
+                    cessAmt, rowTotalWithCess,
+                    billedUnitId, qty, rowBaseQty
             ));
         }
 
@@ -1052,6 +1128,15 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
         }
 
         return lines;
+    }
+
+    private BigDecimal resolveStandardRate(StockItem item) {
+        if (item == null || shell == null) return MoneyUtils.ZERO;
+        VoucherParentType type = shell.strategy().voucherType();
+        if (type == VoucherParentType.SALES || type == VoucherParentType.CREDIT_NOTE) {
+            return MoneyUtils.isPositive(item.stdSellingRate()) ? item.stdSellingRate() : MoneyUtils.ZERO;
+        }
+        return MoneyUtils.isPositive(item.stdPurchaseRate()) ? item.stdPurchaseRate() : MoneyUtils.ZERO;
     }
 
     private String buildDispatchJson() {
