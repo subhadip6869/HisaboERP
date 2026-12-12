@@ -643,4 +643,39 @@
     -fx-text-fill: #F1F5F9;
 }
 
+.radio-button {
+    -fx-text-fill: #F1F5F9;
+}
+
+.radio-button .text,
+.check-box .text {
+    -fx-fill: #F1F5F9;
+}
+
+.section-subtitle {
+    -fx-font-weight: bold;
+    -fx-text-fill: #F1F5F9;
+}
+
+.split-pane {
+    -fx-background-color: transparent;
+}
+
+.split-pane > .split-pane-divider {
+    -fx-background-color: #334155;
+    -fx-padding: 0 2 0 2;
+}
+
+.spinner {
+    -fx-background-color: #0F172A;
+    -fx-border-color: #334155;
+    -fx-border-radius: 4px;
+}
+
+.spinner > .text-field {
+    -fx-background-color: #0F172A;
+    -fx-text-fill: #F1F5F9;
+}
+
+
 

@@ -600,4 +600,28 @@
     -fx-background-color: transparent;
 }
 
+.radio-button {
+    -fx-text-fill: #0F172A;
+}
+
+.radio-button .text,
+.check-box .text {
+    -fx-fill: #0F172A;
+}
+
+.section-subtitle {
+    -fx-font-weight: bold;
+    -fx-text-fill: #0F172A;
+}
+
+.split-pane {
+    -fx-background-color: transparent;
+}
+
+.split-pane > .split-pane-divider {
+    -fx-background-color: #E2E8F0;
+    -fx-padding: 0 2 0 2;
+}
+
+
 

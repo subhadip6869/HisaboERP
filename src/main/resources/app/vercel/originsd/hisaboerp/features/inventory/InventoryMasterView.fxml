@@ -5,40 +5,38 @@
 <?import javafx.scene.layout.*?>
 
 <BorderPane fx:id="rootPane" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="app.vercel.originsd.hisaboerp.features.inventory.presentation.InventoryMasterController"
-            styleClass="content-pane">
+            fx:controller="app.vercel.originsd.hisaboerp.features.inventory.presentation.InventoryMasterController">
     <padding>
-        <Insets top="16" right="18" bottom="16" left="18"/>
+        <Insets top="14" right="14" bottom="14" left="14"/>
     </padding>
 
-    <top>
-        <HBox alignment="CENTER_LEFT" spacing="12" styleClass="page-header-bar">
-            <padding><Insets bottom="12"/></padding>
-            <VBox spacing="2" HBox.hgrow="ALWAYS">
-                <Label text="Inventory, Units &amp; HSN/SAC Masters" styleClass="page-title"/>
-                <Label text="Manage Stock Items, Alternate Units, Stock Groups, GST UQC Units, and Godowns with Weighted Average Valuation"
-                       styleClass="muted-label"/>
-            </VBox>
-            <Button fx:id="btnRefresh" text="Refresh (F5)" onAction="#onRefresh" styleClass="secondary-button"/>
-        </HBox>
-    </top>
-
     <center>
-        <SplitPane dividerPositions="0.60" styleClass="clean-split-pane">
-            <!-- LEFT PANEL: Multi-View Inventory Workspace -->
-            <VBox spacing="10" styleClass="card-panel">
-                <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
+        <GridPane hgap="14" vgap="14">
+            <columnConstraints>
+                <ColumnConstraints percentWidth="60"/>
+                <ColumnConstraints percentWidth="40"/>
+            </columnConstraints>
+            <rowConstraints>
+                <RowConstraints vgrow="ALWAYS"/>
+            </rowConstraints>
 
-                <!-- Segmented View Toggle -->
-                <HBox spacing="4" alignment="CENTER_LEFT" styleClass="coa-segmented-bar">
-                    <ToggleButton fx:id="tbtnStockItems" text="Stock Items" selected="true"
-                                  onAction="#onSwitchViewTab" styleClass="coa-seg-btn"/>
-                    <ToggleButton fx:id="tbtnStockGroups" text="Stock Groups"
-                                  onAction="#onSwitchViewTab" styleClass="coa-seg-btn"/>
-                    <ToggleButton fx:id="tbtnUnits" text="Units of Measure"
-                                  onAction="#onSwitchViewTab" styleClass="coa-seg-btn"/>
-                    <ToggleButton fx:id="tbtnGodowns" text="Godowns"
-                                  onAction="#onSwitchViewTab" styleClass="coa-seg-btn"/>
+            <!-- LEFT PANEL: Multi-View Inventory Workspace -->
+            <VBox GridPane.columnIndex="0" spacing="8" styleClass="surface-card">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="Inventory &amp; HSN" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+                    <HBox spacing="2" alignment="CENTER_LEFT" styleClass="coa-segmented-bar">
+                        <ToggleButton fx:id="tbtnStockItems" text="Stock Items" selected="true"
+                                      onAction="#onSwitchViewTab" styleClass="coa-seg-btn" focusTraversable="false"/>
+                        <ToggleButton fx:id="tbtnStockGroups" text="Stock Groups"
+                                      onAction="#onSwitchViewTab" styleClass="coa-seg-btn" focusTraversable="false"/>
+                        <ToggleButton fx:id="tbtnUnits" text="Units of Measure"
+                                      onAction="#onSwitchViewTab" styleClass="coa-seg-btn" focusTraversable="false"/>
+                        <ToggleButton fx:id="tbtnGodowns" text="Godowns"
+                                      onAction="#onSwitchViewTab" styleClass="coa-seg-btn" focusTraversable="false"/>
+                    </HBox>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="btnRefresh" text="Refresh (F5)" onAction="#onRefresh"
+                            styleClass="top-icon-btn" focusTraversable="false"/>
                 </HBox>
 
                 <StackPane fx:id="leftViewStack" VBox.vgrow="ALWAYS">
@@ -65,14 +63,14 @@
 
                         <HBox spacing="8" alignment="CENTER_LEFT">
                             <Button fx:id="btnViewStockLedger" text="View Stock Ledger" onAction="#onViewStockLedger"
-                                    styleClass="secondary-button" disable="true"/>
+                                    styleClass="top-icon-btn" disable="true" focusTraversable="false"/>
                             <Button fx:id="btnEditItem" text="Edit" onAction="#onEditSelectedItem"
-                                    styleClass="secondary-button" disable="true"/>
+                                    styleClass="top-icon-btn" disable="true" focusTraversable="false"/>
                             <Button fx:id="btnDeleteItem" text="Delete" onAction="#onDeleteSelectedItem"
-                                    styleClass="danger-button" disable="true"/>
+                                    styleClass="top-icon-btn" disable="true" focusTraversable="false"/>
                             <Region HBox.hgrow="ALWAYS"/>
                             <Button fx:id="btnNewItemQuick" text="+ New Item (Alt+C)" onAction="#onNewItem"
-                                    styleClass="primary-button"/>
+                                    styleClass="top-icon-btn" focusTraversable="false"/>
                         </HBox>
 
                         <!-- Footer Summary Bar -->
@@ -124,10 +122,10 @@
                             </GridPane>
                             <HBox spacing="8" alignment="CENTER_RIGHT">
                                 <Label fx:id="lblGroupStatus" HBox.hgrow="ALWAYS" maxWidth="Infinity" wrapText="true"/>
-                                <Button text="New" onAction="#onNewGroup" styleClass="secondary-button"/>
+                                <Button text="New" onAction="#onNewGroup" styleClass="top-icon-btn"/>
                                 <Button fx:id="btnDeleteGroup" text="Delete" onAction="#onDeleteGroup"
-                                        styleClass="danger-button" disable="true"/>
-                                <Button text="Save Group" onAction="#onSaveGroup" styleClass="primary-button"/>
+                                        styleClass="top-icon-btn" disable="true"/>
+                                <Button text="Save Group" onAction="#onSaveGroup" styleClass="top-icon-btn"/>
                             </HBox>
                         </VBox>
                     </VBox>
@@ -173,8 +171,8 @@
                             <HBox spacing="8" alignment="CENTER_RIGHT">
                                 <Label fx:id="lblUnitStatus" HBox.hgrow="ALWAYS" maxWidth="Infinity" wrapText="true"/>
                                 <Button fx:id="btnDeleteUnit" text="Delete Selected" onAction="#onDeleteUnit"
-                                        styleClass="danger-button" disable="true"/>
-                                <Button text="Save Unit" onAction="#onSaveUnit" styleClass="primary-button"/>
+                                        styleClass="top-icon-btn" disable="true"/>
+                                <Button text="Save Unit" onAction="#onSaveUnit" styleClass="top-icon-btn"/>
                             </HBox>
                         </VBox>
                     </VBox>
@@ -221,10 +219,10 @@
                             </GridPane>
                             <HBox spacing="8" alignment="CENTER_RIGHT">
                                 <Label fx:id="lblGodownStatus" HBox.hgrow="ALWAYS" maxWidth="Infinity" wrapText="true"/>
-                                <Button text="New" onAction="#onNewGodown" styleClass="secondary-button"/>
+                                <Button text="New" onAction="#onNewGodown" styleClass="top-icon-btn"/>
                                 <Button fx:id="btnDeleteGodown" text="Delete" onAction="#onDeleteGodown"
-                                        styleClass="danger-button" disable="true"/>
-                                <Button text="Save Godown" onAction="#onSaveGodown" styleClass="primary-button"/>
+                                        styleClass="top-icon-btn" disable="true"/>
+                                <Button text="Save Godown" onAction="#onSaveGodown" styleClass="top-icon-btn"/>
                             </HBox>
                         </VBox>
                     </VBox>
@@ -232,17 +230,15 @@
             </VBox>
 
             <!-- RIGHT PANEL: Adaptive Stock Item Form -->
-            <VBox spacing="10" styleClass="card-panel">
-                <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
-
+            <VBox GridPane.columnIndex="1" spacing="10" styleClass="surface-card">
                 <HBox alignment="CENTER_LEFT" spacing="8">
                     <Label fx:id="lblFormMode" text="Create New Stock Item"
                            styleClass="voucher-type-badge, voucher-badge-receipt"/>
                     <Region HBox.hgrow="ALWAYS"/>
                     <Button fx:id="btnNewItem" text="New / Cancel (Esc)" onAction="#onNewItem"
-                            styleClass="secondary-button"/>
+                            styleClass="top-icon-btn" focusTraversable="false"/>
                     <Button fx:id="btnSaveItem" text="Save Stock Item (Ctrl+A)" onAction="#onSaveItem"
-                            styleClass="primary-button"/>
+                            styleClass="top-icon-btn" focusTraversable="false"/>
                 </HBox>
 
                 <ScrollPane fitToWidth="true" VBox.vgrow="ALWAYS" styleClass="coa-scroll-clean">
@@ -280,7 +276,7 @@
                                     <Label text="Under Stock Group *"/>
                                     <HBox spacing="4">
                                         <ComboBox fx:id="cmbStockGroup" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
-                                        <Button text="+" onAction="#onQuickAddGroup" styleClass="secondary-button"/>
+                                        <Button text="+" onAction="#onQuickAddGroup" styleClass="top-icon-btn"/>
                                     </HBox>
                                 </VBox>
                             </GridPane>
@@ -300,7 +296,7 @@
                                     <Label text="Primary / Base Unit *"/>
                                     <HBox spacing="4">
                                         <ComboBox fx:id="cmbPrimaryUnit" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
-                                        <Button text="+" onAction="#onQuickAddUnit" styleClass="secondary-button"/>
+                                        <Button text="+" onAction="#onQuickAddUnit" styleClass="top-icon-btn"/>
                                     </HBox>
                                 </VBox>
                                 <VBox fx:id="boxAltUnitSelector" spacing="3" GridPane.columnIndex="1" GridPane.rowIndex="0">
@@ -350,11 +346,11 @@
 
                             <HBox spacing="6" alignment="CENTER_LEFT">
                                 <Label text="Presets:" styleClass="muted-label"/>
-                                <Button text="0%" onAction="#onGstPreset0" styleClass="secondary-button"/>
-                                <Button text="5%" onAction="#onGstPreset5" styleClass="secondary-button"/>
-                                <Button text="12%" onAction="#onGstPreset12" styleClass="secondary-button"/>
-                                <Button text="18%" onAction="#onGstPreset18" styleClass="secondary-button"/>
-                                <Button text="28%" onAction="#onGstPreset28" styleClass="secondary-button"/>
+                                <Button text="0%" onAction="#onGstPreset0" styleClass="top-icon-btn"/>
+                                <Button text="5%" onAction="#onGstPreset5" styleClass="top-icon-btn"/>
+                                <Button text="12%" onAction="#onGstPreset12" styleClass="top-icon-btn"/>
+                                <Button text="18%" onAction="#onGstPreset18" styleClass="top-icon-btn"/>
+                                <Button text="28%" onAction="#onGstPreset28" styleClass="top-icon-btn"/>
                             </HBox>
                         </VBox>
 
@@ -417,6 +413,6 @@
 
                 <Label fx:id="lblFormStatus" wrapText="true" minHeight="20"/>
             </VBox>
-        </SplitPane>
+        </GridPane>
     </center>
 </BorderPane>
