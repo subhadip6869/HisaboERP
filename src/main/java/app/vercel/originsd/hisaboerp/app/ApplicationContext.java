@@ -7,6 +7,7 @@ import app.vercel.originsd.hisaboerp.core.keyboard.SingleKeyHotkeyHandler;
 import app.vercel.originsd.hisaboerp.core.keyboard.TallyKeymapEngine;
 import app.vercel.originsd.hisaboerp.core.theme.ThemeManager;
 import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMasterService;
+import app.vercel.originsd.hisaboerp.features.accounts.domain.LedgerQueryRepository;
 import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.DefaultCompanySeeder;
 import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.SqliteAccountGroupRepository;
 import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.SqliteLedgerRepository;
@@ -16,6 +17,7 @@ import app.vercel.originsd.hisaboerp.features.company.application.CompanyBackupS
 import app.vercel.originsd.hisaboerp.features.company.application.CompanyService;
 import app.vercel.originsd.hisaboerp.features.company.infrastructure.SqliteCompanyRepository;
 import app.vercel.originsd.hisaboerp.features.inventory.application.InventoryMasterService;
+import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItemRepository;
 import app.vercel.originsd.hisaboerp.features.inventory.infrastructure.SqliteStockItemRepository;
 import app.vercel.originsd.hisaboerp.features.reports.application.ReportService;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
@@ -166,6 +168,16 @@ public final class ApplicationContext {
     public Optional<VoucherQueryRepository> createVoucherQueryRepository() {
         return companyService.getActiveSession()
                 .map(session -> new SqliteVoucherRepository(session.getTransactionManager()));
+    }
+
+    public Optional<LedgerQueryRepository> createLedgerQueryRepository() {
+        return companyService.getActiveSession()
+                .map(session -> new SqliteLedgerRepository(session.getTransactionManager()));
+    }
+
+    public Optional<StockItemRepository> createStockItemRepository() {
+        return companyService.getActiveSession()
+                .map(session -> new SqliteStockItemRepository(session.getTransactionManager()));
     }
 
     public Optional<ReportService> createReportService() {

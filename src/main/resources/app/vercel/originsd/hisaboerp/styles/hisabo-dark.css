@@ -376,12 +376,16 @@
     -fx-background-color: #141C2B;
 }
 
-.table-row-cell:selected {
+.table-row-cell:selected,
+.table-row-cell:focused:selected {
     -fx-background-color: #134E4A;
     -fx-text-fill: #F8FAFC;
 }
 
-.table-row-cell:selected .text {
+.table-row-cell:selected .table-cell,
+.table-row-cell:selected .text,
+.table-row-cell:focused:selected .text {
+    -fx-text-fill: #F8FAFC;
     -fx-fill: #F8FAFC;
 }
 
@@ -395,13 +399,31 @@
     -fx-alignment: CENTER_RIGHT;
 }
 
-.debit-text {
+.debit-text,
+.table-cell.debit-text,
+.table-cell.debit-text .text,
+.table-row-cell:selected .table-cell.debit-text,
+.table-row-cell:selected .table-cell.debit-text .text,
+.tree-table-cell.debit-text,
+.tree-table-cell.debit-text .text,
+.tree-table-row-cell:selected .tree-table-cell.debit-text,
+.tree-table-row-cell:selected .tree-table-cell.debit-text .text {
     -fx-text-fill: #60A5FA;
+    -fx-fill: #60A5FA;
     -fx-font-weight: bold;
 }
 
-.credit-text {
+.credit-text,
+.table-cell.credit-text,
+.table-cell.credit-text .text,
+.table-row-cell:selected .table-cell.credit-text,
+.table-row-cell:selected .table-cell.credit-text .text,
+.tree-table-cell.credit-text,
+.tree-table-cell.credit-text .text,
+.tree-table-row-cell:selected .tree-table-cell.credit-text,
+.tree-table-row-cell:selected .tree-table-cell.credit-text .text {
     -fx-text-fill: #34D399;
+    -fx-fill: #34D399;
     -fx-font-weight: bold;
 }
 
@@ -584,9 +606,15 @@
     -fx-padding: 5px 8px;
 }
 
+.tree-table-cell {
+    -fx-text-fill: #F1F5F9;
+    -fx-alignment: CENTER_LEFT;
+}
+
 .tree-table-row-cell {
     -fx-cell-size: 27px;
     -fx-background-color: #111827;
+    -fx-text-fill: #F1F5F9;
     -fx-border-color: transparent transparent #1E293B transparent;
 }
 
@@ -598,12 +626,21 @@
     -fx-background-color: #141C2B;
 }
 
-.tree-table-row-cell:selected {
+.tree-table-row-cell:selected,
+.tree-table-row-cell:focused:selected {
     -fx-background-color: #134E4A;
+    -fx-text-fill: #F8FAFC;
 }
 
-.tree-table-row-cell:selected .text {
+.tree-table-row-cell:selected .tree-table-cell,
+.tree-table-row-cell:selected .text,
+.tree-table-row-cell:focused:selected .text {
+    -fx-text-fill: #F8FAFC;
     -fx-fill: #F8FAFC;
+}
+
+.check-box {
+    -fx-text-fill: #F1F5F9;
 }
 
 

@@ -34,6 +34,7 @@ public interface VoucherFormController {
             Supplier<LocalDate> voucherDateSupplier,
             Supplier<String> voucherNumberSupplier,
             Supplier<String> referenceNoSupplier,
+            Supplier<Long> editingVoucherIdSupplier,
             Supplier<Window> windowSupplier,
             Runnable notifyTotalsChanged,
             Consumer<String> statusPublisher,
@@ -41,6 +42,24 @@ public interface VoucherFormController {
             Runnable stepBackToShellHeaderAction,
             Consumer<Node> quickMasterRequestHandler
     ) {
+        public VoucherShellContext(
+                ApplicationContext appContext,
+                VoucherTemplateStrategy strategy,
+                Supplier<VoucherF12Config> configSupplier,
+                Supplier<LocalDate> voucherDateSupplier,
+                Supplier<String> voucherNumberSupplier,
+                Supplier<String> referenceNoSupplier,
+                Supplier<Window> windowSupplier,
+                Runnable notifyTotalsChanged,
+                Consumer<String> statusPublisher,
+                Runnable focusNarrationAction,
+                Runnable stepBackToShellHeaderAction,
+                Consumer<Node> quickMasterRequestHandler
+        ) {
+            this(appContext, strategy, configSupplier, voucherDateSupplier, voucherNumberSupplier,
+                    referenceNoSupplier, () -> null, windowSupplier, notifyTotalsChanged, statusPublisher,
+                    focusNarrationAction, stepBackToShellHeaderAction, quickMasterRequestHandler);
+        }
     }
 
     record VoucherDraftData(

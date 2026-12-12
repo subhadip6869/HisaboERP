@@ -50,6 +50,9 @@ public final class ThemeManager {
         if (cssUrl != null) {
             scene.getStylesheets().add(cssUrl.toExternalForm());
         }
+        if (scene.getRoot() != null) {
+            scene.getRoot().applyCss();
+        }
     }
 
     public Theme toggleTheme() {

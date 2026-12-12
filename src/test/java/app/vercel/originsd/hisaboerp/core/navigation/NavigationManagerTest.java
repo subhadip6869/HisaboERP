@@ -42,6 +42,7 @@ class NavigationManagerTest {
         } catch (IllegalStateException alreadyStarted) {
             // Already started
         }
+        Platform.setImplicitExit(false);
     }
 
     private static final class StubLifecycle implements ViewLifecycle {

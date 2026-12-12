@@ -15,6 +15,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -285,6 +286,111 @@ public final class SqliteStockItemRepository implements StockItemRepository {
             ps.setLong(3, stockItemId);
             ps.executeUpdate();
         }
+    }
+
+    @Override
+    public BigDecimal getAvailableStock(long stockItemId, Long godownId, LocalDate upToDate, Long excludeVoucherId) {
+        return transactionManager.executeReadOnly(conn ->
+                computeStockQty(conn, stockItemId, godownId, upToDate, excludeVoucherId));
+    }
+
+    @Override
+    public void recomputeStockBalance(Connection conn, long stockItemId) throws SQLException {
+        String obSql = "SELECT opening_qty, opening_value FROM stock_items WHERE id = ?";
+        BigDecimal qty = MoneyUtils.ZERO;
+        BigDecimal value = MoneyUtils.ZERO;
+        try (PreparedStatement ps = conn.prepareStatement(obSql)) {
+            ps.setLong(1, stockItemId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return;
+                }
+                qty = MoneyUtils.of(rs.getString("opening_qty"));
+                value = MoneyUtils.of(rs.getString("opening_value"));
+            }
+        }
+        String sql = """
+                SELECT vie.movement_type, vie.quantity, vie.amount
+                FROM voucher_inventory_entries vie
+                JOIN vouchers v ON v.id = vie.voucher_id
+                WHERE vie.stock_item_id = ?
+                  AND v.status = 'POSTED'
+                  AND v.is_optional = 0
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, stockItemId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    boolean isIn = "IN".equalsIgnoreCase(rs.getString("movement_type"));
+                    BigDecimal moveQty = MoneyUtils.of(rs.getString("quantity"));
+                    BigDecimal moveAmt = MoneyUtils.of(rs.getString("amount"));
+                    qty = isIn ? MoneyUtils.add(qty, moveQty) : MoneyUtils.subtract(qty, moveQty);
+                    value = isIn ? MoneyUtils.add(value, moveAmt) : MoneyUtils.subtract(value, moveAmt);
+                }
+            }
+        }
+        updateStockBalance(conn, stockItemId, qty, value);
+    }
+
+    private BigDecimal computeStockQty(
+            Connection conn,
+            long stockItemId,
+            Long godownId,
+            LocalDate upToDate,
+            Long excludeVoucherId
+    ) throws SQLException {
+        BigDecimal qty = MoneyUtils.ZERO;
+        if (godownId == null) {
+            String obSql = "SELECT opening_qty FROM stock_items WHERE id = ?";
+            try (PreparedStatement ps = conn.prepareStatement(obSql)) {
+                ps.setLong(1, stockItemId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        return MoneyUtils.ZERO;
+                    }
+                    qty = MoneyUtils.of(rs.getString("opening_qty"));
+                }
+            }
+        }
+
+        StringBuilder sql = new StringBuilder("""
+                SELECT vie.movement_type, vie.quantity
+                FROM voucher_inventory_entries vie
+                JOIN vouchers v ON v.id = vie.voucher_id
+                WHERE vie.stock_item_id = ?
+                  AND v.status = 'POSTED'
+                  AND v.is_optional = 0
+                """);
+        if (godownId != null) {
+            sql.append(" AND vie.godown_id = ?");
+        }
+        if (upToDate != null) {
+            sql.append(" AND v.voucher_date <= ?");
+        }
+        if (excludeVoucherId != null) {
+            sql.append(" AND v.id != ?");
+        }
+        try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            int idx = 1;
+            ps.setLong(idx++, stockItemId);
+            if (godownId != null) {
+                ps.setLong(idx++, godownId);
+            }
+            if (upToDate != null) {
+                ps.setString(idx++, upToDate.toString());
+            }
+            if (excludeVoucherId != null) {
+                ps.setLong(idx, excludeVoucherId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    boolean isIn = "IN".equalsIgnoreCase(rs.getString("movement_type"));
+                    BigDecimal moveQty = MoneyUtils.of(rs.getString("quantity"));
+                    qty = isIn ? MoneyUtils.add(qty, moveQty) : MoneyUtils.subtract(qty, moveQty);
+                }
+            }
+        }
+        return qty;
     }
 
     private StockItem mapItem(ResultSet rs) throws SQLException {

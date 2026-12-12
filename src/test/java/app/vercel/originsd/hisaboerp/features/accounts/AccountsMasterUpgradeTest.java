@@ -36,9 +36,19 @@ import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherEntry;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherStatus;
 import app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.SqliteVoucherConfigRepository;
 import app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.SqliteVoucherRepository;
+import app.vercel.originsd.hisaboerp.core.theme.Theme;
+import app.vercel.originsd.hisaboerp.core.theme.ThemeManager;
 import javafx.application.Platform;
+import javafx.collections.FXCollections;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
+import javafx.scene.control.TableView;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Text;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -69,6 +79,7 @@ class AccountsMasterUpgradeTest {
         } catch (IllegalStateException alreadyStarted) {
             // Already started
         }
+        Platform.setImplicitExit(false);
     }
 
     private ActiveCompanySession bootstrapCompany(String name) {
@@ -353,5 +364,63 @@ class AccountsMasterUpgradeTest {
         Parent view = loader.load();
         assertThat(view).isNotNull();
         assertThat(loader.<Object>getController()).isNotNull();
+    }
+
+    @Test
+    void tableRowTextColorStaysDarkWhenSwitchingDarkBackToLightAndChangingSelection() throws Exception {
+        AppPaths paths = new AppPaths(tempDir);
+        paths.ensureDirectoriesExist();
+        ThemeManager themeManager = new ThemeManager(new AppConfigService(paths));
+
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure = new java.util.concurrent.atomic.AtomicReference<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        Platform.runLater(() -> {
+            Stage stage = new Stage();
+            try {
+                TableView<String> table = new TableView<>(FXCollections.observableArrayList("Row One", "Row Two"));
+                TableColumn<String, String> col = new TableColumn<>("Name");
+                col.setCellValueFactory(c -> new javafx.beans.property.SimpleStringProperty(c.getValue()));
+                table.getColumns().add(col);
+
+                Scene scene = new Scene(table, 400, 200);
+                themeManager.attachScene(scene);
+                stage.setScene(scene);
+                stage.show();
+
+                // Toggle Light -> Dark -> Light, then select row 0 and move selection to row 1
+                themeManager.applyTheme(Theme.HISABO_DARK);
+                themeManager.applyTheme(Theme.HISABO_LIGHT);
+                table.applyCss();
+                table.layout();
+
+                table.getSelectionModel().select(0);
+                table.applyCss();
+                table.layout();
+                table.getSelectionModel().select(1);
+                table.applyCss();
+                table.layout();
+
+                TableRow<?> row0 = table.lookupAll(".table-row-cell").stream()
+                        .filter(TableRow.class::isInstance)
+                        .map(TableRow.class::cast)
+                        .filter(r -> r.getIndex() == 0)
+                        .findFirst()
+                        .orElseThrow();
+                Text textNode = (Text) row0.lookup(".text");
+                assertThat(textNode).isNotNull();
+                Color fill = (Color) textNode.getFill();
+                // Must be dark (#0F172A), never light/white (#F1F5F9 / #FFFFFF)
+                assertThat(fill.getBrightness()).isLessThan(0.3);
+            } catch (Throwable t) {
+                failure.set(t);
+            } finally {
+                stage.hide();
+                latch.countDown();
+            }
+        });
+        assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+        if (failure.get() != null) {
+            throw new AssertionError("Theme table text test failed", failure.get());
+        }
     }
 }

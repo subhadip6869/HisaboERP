@@ -17,5 +17,10 @@ public interface LedgerCommandRepository {
 
     void updateCurrentBalance(Connection conn, long ledgerId, BigDecimal newBalance, DrCr newType) throws SQLException;
 
+    /**
+     * Recomputes and persists exact derived current balance from opening balance + all POSTED non-optional voucher entries.
+     */
+    void recomputeCurrentBalance(Connection conn, long ledgerId) throws SQLException;
+
     void softDelete(long ledgerId);
 }

@@ -281,6 +281,50 @@
     -fx-padding: 4px 8px;
 }
 
+.combo-box .list-cell,
+.combo-box-base .list-cell {
+    -fx-text-fill: #0F172A;
+    -fx-background-color: transparent;
+}
+
+.combo-box-base .arrow-button {
+    -fx-background-color: transparent;
+}
+
+.combo-box-base .arrow {
+    -fx-background-color: #475569;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #CBD5E1;
+    -fx-border-width: 1px;
+}
+
+.combo-box-popup .list-view .list-cell {
+    -fx-background-color: #FFFFFF;
+    -fx-text-fill: #0F172A;
+    -fx-padding: 5px 8px;
+}
+
+.combo-box-popup .list-view .list-cell:hover,
+.combo-box-popup .list-view .list-cell:selected {
+    -fx-background-color: #CCFBF1;
+    -fx-text-fill: #0F172A;
+}
+
+.check-box {
+    -fx-text-fill: #0F172A;
+}
+
+.text-area {
+    -fx-text-fill: #0F172A;
+    -fx-control-inner-background: #FFFFFF;
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #CBD5E1;
+    -fx-border-radius: 4px;
+}
+
 .text-field:focused,
 .combo-box-base:focused,
 .date-picker:focused > .text-field {
@@ -290,41 +334,74 @@
     -fx-border-width: 1.5px;
 }
 
-/* High-Density TableView (26-28px rows) */
-.table-view {
+/* High-Density TableView & TreeTableView (27px rows) */
+.table-view,
+.tree-table-view {
     -fx-background-color: #FFFFFF;
     -fx-border-color: #CBD5E1;
     -fx-border-width: 1px;
     -fx-border-radius: 4px;
 }
 
-.table-view .column-header-background {
+.table-view .column-header-background,
+.table-view .column-header,
+.table-view .filler,
+.table-view .show-hide-columns-button,
+.tree-table-view .column-header-background,
+.tree-table-view .column-header,
+.tree-table-view .filler,
+.tree-table-view .show-hide-columns-button {
     -fx-background-color: #EEF2F6;
+    -fx-border-color: transparent #CBD5E1 #CBD5E1 transparent;
 }
 
-.table-view .column-header .label {
+.table-view .column-header .label,
+.tree-table-view .column-header .label {
     -fx-font-size: 11.5px;
     -fx-font-weight: bold;
     -fx-text-fill: #334155;
     -fx-padding: 5px 8px;
 }
 
-.table-row-cell {
+.table-cell,
+.tree-table-cell {
+    -fx-text-fill: #0F172A;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.table-row-cell,
+.tree-table-row-cell {
     -fx-cell-size: 27px;
     -fx-background-color: #FFFFFF;
+    -fx-text-fill: #0F172A;
     -fx-border-color: transparent transparent #E2E8F0 transparent;
 }
 
-.table-row-cell:odd {
+.table-row-cell .text,
+.tree-table-row-cell .text {
+    -fx-fill: #0F172A;
+}
+
+.table-row-cell:odd,
+.tree-table-row-cell:odd {
     -fx-background-color: #F8FAFC;
 }
 
-.table-row-cell:selected {
+.table-row-cell:selected,
+.table-row-cell:focused:selected,
+.tree-table-row-cell:selected,
+.tree-table-row-cell:focused:selected {
     -fx-background-color: #CCFBF1;
     -fx-text-fill: #0F172A;
 }
 
-.table-row-cell:selected .text {
+.table-row-cell:selected .table-cell,
+.table-row-cell:selected .text,
+.table-row-cell:focused:selected .text,
+.tree-table-row-cell:selected .tree-table-cell,
+.tree-table-row-cell:selected .text,
+.tree-table-row-cell:focused:selected .text {
+    -fx-text-fill: #0F172A;
     -fx-fill: #0F172A;
 }
 
@@ -338,13 +415,31 @@
     -fx-alignment: CENTER_RIGHT;
 }
 
-.debit-text {
+.debit-text,
+.table-cell.debit-text,
+.table-cell.debit-text .text,
+.table-row-cell:selected .table-cell.debit-text,
+.table-row-cell:selected .table-cell.debit-text .text,
+.tree-table-cell.debit-text,
+.tree-table-cell.debit-text .text,
+.tree-table-row-cell:selected .tree-table-cell.debit-text,
+.tree-table-row-cell:selected .tree-table-cell.debit-text .text {
     -fx-text-fill: #1D4ED8;
+    -fx-fill: #1D4ED8;
     -fx-font-weight: bold;
 }
 
-.credit-text {
+.credit-text,
+.table-cell.credit-text,
+.table-cell.credit-text .text,
+.table-row-cell:selected .table-cell.credit-text,
+.table-row-cell:selected .table-cell.credit-text .text,
+.tree-table-cell.credit-text,
+.tree-table-cell.credit-text .text,
+.tree-table-row-cell:selected .tree-table-cell.credit-text,
+.tree-table-row-cell:selected .tree-table-cell.credit-text .text {
     -fx-text-fill: #047857;
+    -fx-fill: #047857;
     -fx-font-weight: bold;
 }
 

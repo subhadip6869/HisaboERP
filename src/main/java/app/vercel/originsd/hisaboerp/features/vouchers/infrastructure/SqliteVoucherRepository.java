@@ -397,7 +397,7 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
     }
 
     @Override
-    public List<PendingBill> findPendingBillsByLedger(long ledgerId) {
+    public List<PendingBill> findPendingBillsByLedger(long ledgerId, Long excludeVoucherId) {
         String sql = """
                 SELECT ba.id, ba.voucher_id, ba.ledger_id, ba.ref_type, ba.bill_name,
                        ba.bill_date, ba.due_date, ba.dr_cr, ba.amount, ba.settled_against_bill_id
@@ -406,12 +406,20 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                 WHERE ba.ledger_id = ?
                   AND v.status = 'POSTED'
                   AND v.is_optional = 0
+                  AND (? IS NULL OR v.id != ?)
                 ORDER BY ba.bill_date, ba.id
                 """;
         return transactionManager.executeReadOnly(conn -> {
             List<BillAllocation> all = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setLong(1, ledgerId);
+                if (excludeVoucherId == null) {
+                    ps.setNull(2, java.sql.Types.INTEGER);
+                    ps.setNull(3, java.sql.Types.INTEGER);
+                } else {
+                    ps.setLong(2, excludeVoucherId);
+                    ps.setLong(3, excludeVoucherId);
+                }
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         long settledRaw = rs.getLong("settled_against_bill_id");

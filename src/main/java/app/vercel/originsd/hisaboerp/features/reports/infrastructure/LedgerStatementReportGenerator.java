@@ -57,7 +57,7 @@ public final class LedgerStatementReportGenerator implements FinancialReportGene
                        v.narration, ve.entry_type, ve.amount
                 FROM voucher_entries ve
                 JOIN vouchers v ON v.id = ve.voucher_id
-                WHERE ve.ledger_id = ? AND v.status = 'POSTED'
+                WHERE ve.ledger_id = ? AND v.status = 'POSTED' AND v.is_optional = 0
                   AND v.voucher_date >= ? AND v.voucher_date <= ?
                 ORDER BY v.voucher_date, v.id
                 """;

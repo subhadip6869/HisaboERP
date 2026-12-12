@@ -1,6 +1,8 @@
 package app.vercel.originsd.hisaboerp.features.vouchers.presentation;
 
 import app.vercel.originsd.hisaboerp.core.accounting.AccountingValidationException;
+import app.vercel.originsd.hisaboerp.core.accounting.BalanceProjectionEngine;
+import app.vercel.originsd.hisaboerp.core.accounting.BalanceProjectionEngine.StockProjection;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
@@ -9,7 +11,6 @@ import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItem;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.UnitOfMeasure;
 import app.vercel.originsd.hisaboerp.features.inventory.presentation.QuickInventoryMasterModal;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.InventoryMovementMapper;
-import app.vercel.originsd.hisaboerp.features.vouchers.application.InventoryMovementMapper.StockAvailabilityCheck;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.Voucher;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherF12Config;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherInventoryEntry;
@@ -51,6 +52,7 @@ public class StockJournalVoucherController implements VoucherFormController {
 
     private final List<StockRowSlot> sourceSlots = new ArrayList<>();
     private final List<StockRowSlot> destSlots = new ArrayList<>();
+    private final java.util.Map<String, BigDecimal> baseStockCache = new java.util.HashMap<>();
 
     private VoucherShellContext shell;
     private List<StockItem> stockItems = List.of();
@@ -108,6 +110,7 @@ public class StockJournalVoucherController implements VoucherFormController {
 
     @Override
     public void refreshMasters() {
+        baseStockCache.clear();
         shell.appContext().createInventoryMasterService().ifPresent(inv -> {
             this.stockItems = inv.listActiveItems();
             this.godowns = inv.listGodowns();
@@ -158,6 +161,7 @@ public class StockJournalVoucherController implements VoucherFormController {
 
     @Override
     public void resetForm() {
+        baseStockCache.clear();
         sourceRowsContainer.getChildren().clear();
         sourceSlots.clear();
         destRowsContainer.getChildren().clear();
@@ -231,6 +235,7 @@ public class StockJournalVoucherController implements VoucherFormController {
 
         if (sourceSlots.isEmpty()) appendRow(true, null, null, null, null);
         if (destSlots.isEmpty()) appendRow(false, null, null, null, null);
+        baseStockCache.clear();
         recalculateTotals();
     }
 
@@ -475,6 +480,14 @@ public class StockJournalVoucherController implements VoucherFormController {
     }
 
     private void updatePaneRows(List<StockRowSlot> slots, boolean isSource) {
+        java.util.Map<Long, BigDecimal> draftOutByItem = new java.util.HashMap<>();
+        for (StockRowSlot r : sourceSlots) {
+            StockItem si = r.cmbItem.getValue();
+            BigDecimal q = parseDecimal(r.txtQty.getText());
+            if (si != null && MoneyUtils.isPositive(q)) {
+                draftOutByItem.merge(si.id(), q, MoneyUtils::add);
+            }
+        }
         for (StockRowSlot row : slots) {
             StockItem item = row.cmbItem.getValue();
             BigDecimal qty = parseDecimal(row.txtQty.getText());
@@ -484,19 +497,24 @@ public class StockJournalVoucherController implements VoucherFormController {
 
             if (item == null) {
                 row.lblMeta.setText("");
-            } else if (isSource) {
-                StockAvailabilityCheck check = InventoryMovementMapper.checkNegativeStock(item, qty);
-                if (check.negativeStock()) {
-                    row.lblMeta.setText("⚠ Negative Stock: " + MoneyUtils.scaleDisplay(check.projectedQty()) + " " + item.unitSymbol());
-                    row.lblMeta.getStyleClass().remove("balance-hint-label");
-                    if (!row.lblMeta.getStyleClass().contains("negative-text")) row.lblMeta.getStyleClass().add("negative-text");
-                } else {
-                    row.lblMeta.setText("Avail: " + MoneyUtils.scaleDisplay(check.availableQty()) + " " + item.unitSymbol());
-                    row.lblMeta.getStyleClass().remove("negative-text");
-                    if (!row.lblMeta.getStyleClass().contains("balance-hint-label")) row.lblMeta.getStyleClass().add("balance-hint-label");
-                }
             } else {
-                row.lblMeta.setText("Current Stock: " + MoneyUtils.scaleDisplay(item.currentQty()) + " " + item.unitSymbol());
+                BigDecimal baseAvail = VoucherBalancePreviewHelper.getBaseAvailableStock(
+                        shell, baseStockCache, item, null);
+                if (isSource) {
+                    StockProjection check = BalanceProjectionEngine.projectStock(
+                            baseAvail, draftOutByItem.getOrDefault(item.id(), MoneyUtils.ZERO), MoneyUtils.ZERO);
+                    if (check.negativeStock()) {
+                        row.lblMeta.setText("⚠ Negative Stock: " + MoneyUtils.scaleDisplay(check.projectedQty()) + " " + item.unitSymbol());
+                        row.lblMeta.getStyleClass().remove("balance-hint-label");
+                        if (!row.lblMeta.getStyleClass().contains("negative-text")) row.lblMeta.getStyleClass().add("negative-text");
+                    } else {
+                        row.lblMeta.setText("Avail: " + MoneyUtils.scaleDisplay(check.baseAvailableQty()) + " " + item.unitSymbol());
+                        row.lblMeta.getStyleClass().remove("negative-text");
+                        if (!row.lblMeta.getStyleClass().contains("balance-hint-label")) row.lblMeta.getStyleClass().add("balance-hint-label");
+                    }
+                } else {
+                    row.lblMeta.setText("Current Stock: " + MoneyUtils.scaleDisplay(baseAvail) + " " + item.unitSymbol());
+                }
             }
         }
     }

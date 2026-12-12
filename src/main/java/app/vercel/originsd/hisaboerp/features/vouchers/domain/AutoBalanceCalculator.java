@@ -2,6 +2,7 @@ package app.vercel.originsd.hisaboerp.features.vouchers.domain;
 
 import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.accounting.SignedAmount;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -60,13 +61,9 @@ public final class AutoBalanceCalculator {
     ) {
         Objects.requireNonNull(currentSide, "currentSide must not be null");
         Objects.requireNonNull(entrySide, "entrySide must not be null");
-        BigDecimal cur = MoneyUtils.scaleInternal(currentBalance);
-        BigDecimal amt = MoneyUtils.scaleInternal(entryAmount);
-        BigDecimal signedCurrent = currentSide == DrCr.DR ? cur : cur.negate();
-        BigDecimal delta = entrySide == DrCr.DR ? amt : amt.negate();
-        BigDecimal updated = MoneyUtils.add(signedCurrent, delta);
-        DrCr newSide = updated.signum() >= 0 ? DrCr.DR : DrCr.CR;
-        return new ProjectedBalance(updated.abs(), newSide);
+        SignedAmount updated = SignedAmount.of(currentBalance, currentSide)
+                .add(SignedAmount.of(entryAmount, entrySide));
+        return new ProjectedBalance(updated.magnitude(), updated.side());
     }
 
     public static boolean isBalancedAndPositive(List<BalanceLine> lines) {

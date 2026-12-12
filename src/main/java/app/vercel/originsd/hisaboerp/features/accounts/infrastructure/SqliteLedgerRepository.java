@@ -2,6 +2,7 @@ package app.vercel.originsd.hisaboerp.features.accounts.infrastructure;
 
 import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.accounting.SignedAmount;
 import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.LedgerCommandRepository;
@@ -14,6 +15,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -103,13 +105,13 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                 SELECT COUNT(DISTINCT v.id)
                 FROM voucher_entries ve
                 JOIN vouchers v ON v.id = ve.voucher_id
-                WHERE ve.ledger_id = ? AND v.status = 'POSTED'
+                WHERE ve.ledger_id = ? AND v.status = 'POSTED' AND v.is_optional = 0
                 """;
         String entriesSql = """
                 SELECT ve.entry_type, ve.amount
                 FROM voucher_entries ve
                 JOIN vouchers v ON v.id = ve.voucher_id
-                WHERE ve.ledger_id = ? AND v.status = 'POSTED'
+                WHERE ve.ledger_id = ? AND v.status = 'POSTED' AND v.is_optional = 0
                 """;
         return transactionManager.executeReadOnly(conn -> {
             int count = 0;
@@ -139,6 +141,68 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
             }
             return new LedgerVoucherStats(count, debits, credits);
         });
+    }
+
+    @Override
+    public SignedAmount getLedgerBalance(long ledgerId, LocalDate upToDate, Long excludeVoucherId) {
+        return transactionManager.executeReadOnly(conn ->
+                computeSignedBalance(conn, ledgerId, upToDate, excludeVoucherId));
+    }
+
+    private SignedAmount computeSignedBalance(
+            Connection conn,
+            long ledgerId,
+            LocalDate upToDate,
+            Long excludeVoucherId
+    ) throws SQLException {
+        String obSql = "SELECT opening_balance, opening_balance_type FROM ledgers WHERE id = ?";
+        SignedAmount balance = SignedAmount.ZERO;
+        try (PreparedStatement ps = conn.prepareStatement(obSql)) {
+            ps.setLong(1, ledgerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return SignedAmount.ZERO;
+                }
+                balance = SignedAmount.of(
+                        MoneyUtils.of(rs.getString("opening_balance")),
+                        DrCr.valueOf(rs.getString("opening_balance_type"))
+                );
+            }
+        }
+
+        StringBuilder sql = new StringBuilder("""
+                SELECT ve.entry_type, ve.amount
+                FROM voucher_entries ve
+                JOIN vouchers v ON v.id = ve.voucher_id
+                WHERE ve.ledger_id = ?
+                  AND v.status = 'POSTED'
+                  AND v.is_optional = 0
+                """);
+        if (upToDate != null) {
+            sql.append(" AND v.voucher_date <= ?");
+        }
+        if (excludeVoucherId != null) {
+            sql.append(" AND v.id != ?");
+        }
+
+        try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+            int idx = 1;
+            ps.setLong(idx++, ledgerId);
+            if (upToDate != null) {
+                ps.setString(idx++, upToDate.toString());
+            }
+            if (excludeVoucherId != null) {
+                ps.setLong(idx, excludeVoucherId);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    DrCr side = DrCr.valueOf(rs.getString("entry_type"));
+                    BigDecimal amt = MoneyUtils.of(rs.getString("amount"));
+                    balance = balance.add(SignedAmount.of(amt, side));
+                }
+            }
+        }
+        return balance;
     }
 
     @Override
@@ -258,6 +322,23 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
             ps.setLong(3, ledgerId);
             ps.executeUpdate();
         }
+    }
+
+    @Override
+    public void recomputeCurrentBalance(Connection conn, long ledgerId) throws SQLException {
+        String obSql = "SELECT opening_balance_type FROM ledgers WHERE id = ?";
+        DrCr openingSide = DrCr.DR;
+        try (PreparedStatement ps = conn.prepareStatement(obSql)) {
+            ps.setLong(1, ledgerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return;
+                }
+                openingSide = DrCr.valueOf(rs.getString("opening_balance_type"));
+            }
+        }
+        SignedAmount recomputed = computeSignedBalance(conn, ledgerId, null, null);
+        updateCurrentBalance(conn, ledgerId, recomputed.magnitude(), recomputed.sideOrDefault(openingSide));
     }
 
     @Override

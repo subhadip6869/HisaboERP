@@ -304,6 +304,7 @@ public class VoucherShellController implements ViewLifecycle {
                 () -> dpVoucherDate.getValue() != null ? dpVoucherDate.getValue() : LocalDate.now(),
                 () -> txtVoucherNumber.getText(),
                 () -> txtRefNo.getText(),
+                () -> editingVoucherId,
                 this::getWindow,
                 this::refreshTotalsDisplay,
                 msg -> lblStatus.setText(msg == null ? "" : msg),
@@ -707,13 +708,13 @@ public class VoucherShellController implements ViewLifecycle {
                 this.activeConfig = loadCompanyF12Config();
                 applyHeaderThemeAndMetadata();
 
+                boolean wasCancelled = v.status() == VoucherStatus.CANCELLED;
+                editingVoucherId = v.id();
                 VoucherTemplateMode targetMode = v.entryMode() != null
                         ? v.entryMode()
                         : inferModeForLegacyVoucher(v);
                 loadBodyTemplate(targetMode, null);
 
-                boolean wasCancelled = v.status() == VoucherStatus.CANCELLED;
-                editingVoucherId = v.id();
                 lblVoucherHeader.setText((wasCancelled ? "Restore & Alter " : "Alter ")
                         + v.voucherTypeCode().getDisplayName() + " #" + v.voucherNumber());
                 txtVoucherNumber.setText(v.voucherNumber());

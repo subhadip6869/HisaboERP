@@ -2,6 +2,7 @@ package app.vercel.originsd.hisaboerp.features.accounts.domain;
 
 import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.accounting.SignedAmount;
 
 import java.math.BigDecimal;
 import java.util.HashSet;
@@ -86,20 +87,10 @@ public final class OpeningBalanceReconciler {
             BigDecimal totalPostedCredits
     ) {
         DrCr safeOpeningType = openingType != null ? openingType : DrCr.DR;
-        BigDecimal scaledOpening = MoneyUtils.scaleInternal(openingBalance);
-        BigDecimal scaledDr = MoneyUtils.scaleInternal(totalPostedDebits);
-        BigDecimal scaledCr = MoneyUtils.scaleInternal(totalPostedCredits);
-
-        BigDecimal signedOpening = safeOpeningType == DrCr.CR ? scaledOpening.negate() : scaledOpening;
-        BigDecimal signedCurrent = MoneyUtils.subtract(MoneyUtils.add(signedOpening, scaledDr), scaledCr);
-
-        if (signedCurrent.signum() > 0) {
-            return new BalanceResult(signedCurrent, DrCr.DR);
-        }
-        if (signedCurrent.signum() < 0) {
-            return new BalanceResult(signedCurrent.abs(), DrCr.CR);
-        }
-        return new BalanceResult(MoneyUtils.ZERO, safeOpeningType);
+        SignedAmount signedCurrent = SignedAmount.of(openingBalance, safeOpeningType)
+                .add(SignedAmount.debit(totalPostedDebits))
+                .subtract(SignedAmount.debit(totalPostedCredits));
+        return new BalanceResult(signedCurrent.magnitude(), signedCurrent.sideOrDefault(safeOpeningType));
     }
 
     /**

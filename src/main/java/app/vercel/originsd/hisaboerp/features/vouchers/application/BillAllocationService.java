@@ -27,10 +27,14 @@ public final class BillAllocationService {
     }
 
     public List<PendingBill> findPendingBills(long ledgerId) {
+        return findPendingBills(ledgerId, null);
+    }
+
+    public List<PendingBill> findPendingBills(long ledgerId, Long excludeVoucherId) {
         if (ledgerId <= 0) {
             return List.of();
         }
-        return voucherQueryRepository.findPendingBillsByLedger(ledgerId);
+        return voucherQueryRepository.findPendingBillsByLedger(ledgerId, excludeVoucherId);
     }
 
     public static void validateAllocations(

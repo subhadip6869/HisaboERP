@@ -1,17 +1,18 @@
 package app.vercel.originsd.hisaboerp.features.vouchers.presentation;
 
 import app.vercel.originsd.hisaboerp.core.accounting.AccountingValidationException;
+import app.vercel.originsd.hisaboerp.core.accounting.BalanceProjectionEngine.DraftLedgerLine;
+import app.vercel.originsd.hisaboerp.core.accounting.BalanceProjectionEngine.LedgerProjection;
 import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.accounting.SignedAmount;
 import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalculator;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalculator.GstSplit;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalculator.InvoiceTaxSummary;
-import app.vercel.originsd.hisaboerp.features.vouchers.domain.AutoBalanceCalculator;
-import app.vercel.originsd.hisaboerp.features.vouchers.domain.AutoBalanceCalculator.ProjectedBalance;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.NoteReason;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.Voucher;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherEntry;
@@ -78,6 +79,7 @@ public class AccountingInvoiceVoucherController implements VoucherFormController
     @FXML private Label lblGrandTotal;
 
     private final List<ServiceRowSlot> rowSlots = new ArrayList<>();
+    private final java.util.Map<Long, SignedAmount> baseBalanceCache = new java.util.HashMap<>();
 
     private VoucherShellContext shell;
     private String companyStateCode = "19";
@@ -165,6 +167,7 @@ public class AccountingInvoiceVoucherController implements VoucherFormController
 
     @Override
     public void refreshMasters() {
+        baseBalanceCache.clear();
         shell.appContext().createAccountMasterService().ifPresent(acct -> {
             this.allLedgers = acct.listActiveLedgers();
             this.partyOptions = shell.strategy().filterHeaderLedgers(allLedgers);
@@ -227,6 +230,7 @@ public class AccountingInvoiceVoucherController implements VoucherFormController
 
     @Override
     public void resetForm() {
+        baseBalanceCache.clear();
         txtSupplierInvNo.clear();
         dpSupplierInvDate.setValue(null);
         txtOrigInvNo.clear();
@@ -305,6 +309,7 @@ public class AccountingInvoiceVoucherController implements VoucherFormController
 
     @Override
     public void hydrateFromVoucher(Voucher voucher) {
+        baseBalanceCache.clear();
         if (voucher.partyLedgerId() != null) {
             partyOptions.stream().filter(l -> l.id() == voucher.partyLedgerId()).findFirst()
                     .ifPresent(cmbPartyLedger::setValue);
@@ -584,15 +589,15 @@ public class AccountingInvoiceVoucherController implements VoucherFormController
         } else {
             VoucherParentType type = shell.strategy().voucherType();
             DrCr side = (type == VoucherParentType.SALES || type == VoucherParentType.DEBIT_NOTE) ? DrCr.DR : DrCr.CR;
-            ProjectedBalance proj = AutoBalanceCalculator.calculateProjectedBalance(
-                    party.currentBalance(), party.currentBalanceType(), side, summary.grandTotal());
-            lblPartyBalanceHint.setText("Cur Bal: ₹ "
-                    + IndianCurrencyFormatter.formatWithDrCr(party.currentBalance(), party.currentBalanceType())
-                    + (MoneyUtils.isPositive(summary.grandTotal())
-                    ? "   →   Closing: ₹ " + IndianCurrencyFormatter.formatWithDrCr(proj.balance(), proj.side())
-                    : ""));
+            List<DraftLedgerLine> partyDraft = MoneyUtils.isPositive(summary.grandTotal())
+                    ? List.of(new DraftLedgerLine(party.id(), side, summary.grandTotal()))
+                    : List.of();
+            LedgerProjection proj = VoucherBalancePreviewHelper.computeProjection(
+                    shell, baseBalanceCache, party, partyDraft);
+            lblPartyBalanceHint.setText(VoucherBalancePreviewHelper.formatHint(shell, proj));
             if (type == VoucherParentType.SALES && MoneyUtils.isPositive(party.creditLimit())
-                    && proj.side() == DrCr.DR && proj.balance().compareTo(party.creditLimit()) > 0) {
+                    && proj.projectedClosing().isDebit()
+                    && proj.projectedClosing().magnitude().compareTo(party.creditLimit()) > 0) {
                 lblCreditLimitWarning.setText("⚠ Credit Limit (₹ "
                         + IndianCurrencyFormatter.format(party.creditLimit()) + ") Exceeded!");
             } else {
@@ -608,6 +613,17 @@ public class AccountingInvoiceVoucherController implements VoucherFormController
         String pos = txtPosStateCode.getText();
         int lineNo = 1;
 
+        VoucherParentType type = shell.strategy().voucherType();
+        DrCr serviceSide = (type == VoucherParentType.SALES || type == VoucherParentType.DEBIT_NOTE) ? DrCr.CR : DrCr.DR;
+        List<DraftLedgerLine> serviceDraftLines = new ArrayList<>();
+        for (ServiceRowSlot row : rowSlots) {
+            Ledger l = row.cmbLedger.getValue();
+            BigDecimal a = parseDecimal(row.txtAmount.getText());
+            if (l != null && MoneyUtils.isPositive(a)) {
+                serviceDraftLines.add(new DraftLedgerLine(l.id(), serviceSide, a));
+            }
+        }
+
         for (ServiceRowSlot row : rowSlots) {
             Ledger ledger = row.cmbLedger.getValue();
             BigDecimal amt = parseDecimal(row.txtAmount.getText());
@@ -622,8 +638,9 @@ public class AccountingInvoiceVoucherController implements VoucherFormController
                 }
                 continue;
             }
-            row.lblLedgerBalanceHint.setText("Cur Bal: ₹ "
-                    + IndianCurrencyFormatter.formatWithDrCr(ledger.currentBalance(), ledger.currentBalanceType()));
+            LedgerProjection svcProj = VoucherBalancePreviewHelper.computeProjection(
+                    shell, baseBalanceCache, ledger, serviceDraftLines);
+            row.lblLedgerBalanceHint.setText(VoucherBalancePreviewHelper.formatHint(shell, svcProj));
             if (!MoneyUtils.isPositive(amt)) {
                 row.lblTaxAmt.setText("0.00");
                 row.lblRowTotal.setText("0.00");

@@ -61,7 +61,11 @@ public final class VoucherPostingOrchestrator {
     }
 
     public List<PendingBill> findPendingBills(long ledgerId) {
-        return billAllocationService.findPendingBills(ledgerId);
+        return billAllocationService.findPendingBills(ledgerId, null);
+    }
+
+    public List<PendingBill> findPendingBills(long ledgerId, Long excludeVoucherId) {
+        return billAllocationService.findPendingBills(ledgerId, excludeVoucherId);
     }
 
     private void validateAllocations(Voucher draft) {

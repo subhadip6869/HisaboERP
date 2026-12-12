@@ -138,7 +138,7 @@ public final class ProfitAndLossReportGenerator implements FinancialReportGenera
                     SELECT ve.ledger_id, ve.entry_type, ve.amount
                     FROM voucher_entries ve
                     JOIN vouchers v ON v.id = ve.voucher_id
-                    WHERE v.status = 'POSTED'
+                    WHERE v.status = 'POSTED' AND v.is_optional = 0
                       AND v.voucher_date >= ? AND v.voucher_date <= ?
                 ) p ON p.ledger_id = l.id
                 WHERE l.is_active = 1 AND g.nature IN ('INCOME', 'EXPENSE')

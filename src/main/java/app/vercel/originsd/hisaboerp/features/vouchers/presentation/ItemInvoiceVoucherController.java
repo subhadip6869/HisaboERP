@@ -1,9 +1,14 @@
 package app.vercel.originsd.hisaboerp.features.vouchers.presentation;
 
 import app.vercel.originsd.hisaboerp.core.accounting.AccountingValidationException;
+import app.vercel.originsd.hisaboerp.core.accounting.BalanceProjectionEngine;
+import app.vercel.originsd.hisaboerp.core.accounting.BalanceProjectionEngine.DraftLedgerLine;
+import app.vercel.originsd.hisaboerp.core.accounting.BalanceProjectionEngine.LedgerProjection;
+import app.vercel.originsd.hisaboerp.core.accounting.BalanceProjectionEngine.StockProjection;
 import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.accounting.SignedAmount;
 import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
@@ -15,9 +20,6 @@ import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalcula
 import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalculator.InvoiceTaxSummary;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalculator.LineTaxResult;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.InventoryMovementMapper;
-import app.vercel.originsd.hisaboerp.features.vouchers.application.InventoryMovementMapper.StockAvailabilityCheck;
-import app.vercel.originsd.hisaboerp.features.vouchers.domain.AutoBalanceCalculator;
-import app.vercel.originsd.hisaboerp.features.vouchers.domain.AutoBalanceCalculator.ProjectedBalance;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.NoteReason;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.Voucher;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherEntry;
@@ -100,6 +102,8 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
 
     private final List<ItemRowSlot> itemSlots = new ArrayList<>();
     private final List<ChargeRowSlot> chargeSlots = new ArrayList<>();
+    private final java.util.Map<Long, SignedAmount> baseBalanceCache = new java.util.HashMap<>();
+    private final java.util.Map<String, BigDecimal> baseStockCache = new java.util.HashMap<>();
 
     private VoucherShellContext shell;
     private String companyStateCode = "19";
@@ -223,6 +227,8 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
 
     @Override
     public void refreshMasters() {
+        baseBalanceCache.clear();
+        baseStockCache.clear();
         shell.appContext().createAccountMasterService().ifPresent(acct -> {
             this.allLedgers = acct.listActiveLedgers();
             this.partyOptions = shell.strategy().filterHeaderLedgers(allLedgers);
@@ -311,6 +317,8 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
 
     @Override
     public void resetForm() {
+        baseBalanceCache.clear();
+        baseStockCache.clear();
         txtSupplierInvNo.clear();
         dpSupplierInvDate.setValue(null);
         txtOrigInvNo.clear();
@@ -404,6 +412,8 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
 
     @Override
     public void hydrateFromVoucher(Voucher voucher) {
+        baseBalanceCache.clear();
+        baseStockCache.clear();
         if (voucher.partyLedgerId() != null) {
             partyOptions.stream().filter(l -> l.id() == voucher.partyLedgerId()).findFirst()
                     .ifPresent(cmbPartyLedger::setValue);
@@ -735,8 +745,10 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
                         row.txtRate.setText(MoneyUtils.scaleDisplay(suggestedRate).toPlainString());
                     }
                 }
+                BigDecimal baseAvail = VoucherBalancePreviewHelper.getBaseAvailableStock(
+                        shell, baseStockCache, newItem, null);
                 row.cmbItem.setTooltip(new Tooltip("Available Stock: "
-                        + MoneyUtils.scaleDisplay(newItem.currentQty()) + " " + newItem.unitSymbol()));
+                        + MoneyUtils.scaleDisplay(baseAvail) + " " + newItem.unitSymbol()));
             } finally {
                 row.suppressEvents = false;
             }
@@ -918,16 +930,16 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
         }
         VoucherParentType type = shell.strategy().voucherType();
         DrCr side = (type == VoucherParentType.SALES || type == VoucherParentType.DEBIT_NOTE) ? DrCr.DR : DrCr.CR;
-        ProjectedBalance proj = AutoBalanceCalculator.calculateProjectedBalance(
-                party.currentBalance(), party.currentBalanceType(), side, grandTotal);
-        String curStr = IndianCurrencyFormatter.formatWithDrCr(party.currentBalance(), party.currentBalanceType());
-        String projStr = IndianCurrencyFormatter.formatWithDrCr(proj.balance(), proj.side());
-        lblPartyBalanceHint.setText(MoneyUtils.isPositive(grandTotal)
-                ? "Cur Bal: ₹ " + curStr + "   →   Closing: ₹ " + projStr
-                : "Cur Bal: ₹ " + curStr);
+        List<DraftLedgerLine> draftLines = MoneyUtils.isPositive(grandTotal)
+                ? List.of(new DraftLedgerLine(party.id(), side, grandTotal))
+                : List.of();
+        LedgerProjection proj = VoucherBalancePreviewHelper.computeProjection(
+                shell, baseBalanceCache, party, draftLines);
+        lblPartyBalanceHint.setText(VoucherBalancePreviewHelper.formatHint(shell, proj));
 
         if (type == VoucherParentType.SALES && MoneyUtils.isPositive(party.creditLimit())
-                && proj.side() == DrCr.DR && proj.balance().compareTo(party.creditLimit()) > 0) {
+                && proj.projectedClosing().isDebit()
+                && proj.projectedClosing().magnitude().compareTo(party.creditLimit()) > 0) {
             lblCreditLimitWarning.setText("⚠ Credit Limit (₹ "
                     + IndianCurrencyFormatter.format(party.creditLimit()) + ") Exceeded!");
         } else {
@@ -942,6 +954,15 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
         Ledger acctLedger = cmbAccountingLedger.getValue();
         String pos = txtPosStateCode.getText();
         int lineNo = 1;
+
+        java.util.Map<Long, BigDecimal> totalDraftQtyByItem = new java.util.HashMap<>();
+        for (ItemRowSlot row : itemSlots) {
+            StockItem item = row.cmbItem.getValue();
+            BigDecimal qty = parseDecimal(row.txtQty.getText());
+            if (item != null && MoneyUtils.isPositive(qty)) {
+                totalDraftQtyByItem.merge(item.id(), qty, MoneyUtils::add);
+            }
+        }
 
         for (ItemRowSlot row : itemSlots) {
             StockItem item = row.cmbItem.getValue();
@@ -958,10 +979,16 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
                 }
                 continue;
             }
+            BigDecimal baseAvail = VoucherBalancePreviewHelper.getBaseAvailableStock(
+                    shell, baseStockCache, item, null);
+            BigDecimal totalQtyForItem = totalDraftQtyByItem.getOrDefault(item.id(), MoneyUtils.ZERO);
+            StockProjection stockCheck = isOutward
+                    ? BalanceProjectionEngine.projectStock(baseAvail, totalQtyForItem, MoneyUtils.ZERO)
+                    : BalanceProjectionEngine.projectStock(baseAvail, MoneyUtils.ZERO, totalQtyForItem);
+
             if (!MoneyUtils.isPositive(qty) || !MoneyUtils.isPositive(rate)) {
                 row.lblTaxable.setText("0.00");
-                StockAvailabilityCheck check = InventoryMovementMapper.checkNegativeStock(item, qty);
-                row.lblItemMeta.setText("Avail: " + MoneyUtils.scaleDisplay(check.availableQty()) + " " + item.unitSymbol());
+                row.lblItemMeta.setText("Avail: " + MoneyUtils.scaleDisplay(stockCheck.baseAvailableQty()) + " " + item.unitSymbol());
                 if (!lenient) {
                     throw new AccountingValidationException("Enter positive Qty and Rate for '" + item.name() + "'.");
                 }
@@ -971,7 +998,6 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
             LineTaxResult res = GstTaxCalculator.calculateLine(qty, rate, disc, gstRate, companyStateCode, pos);
             row.lblTaxable.setText(IndianCurrencyFormatter.format(res.taxableValue()));
 
-            StockAvailabilityCheck stockCheck = InventoryMovementMapper.checkNegativeStock(item, qty);
             String taxNote = res.intraState()
                     ? "CGST ₹ " + IndianCurrencyFormatter.format(res.cgstAmount()) + " + SGST ₹ " + IndianCurrencyFormatter.format(res.sgstAmount())
                     : "IGST ₹ " + IndianCurrencyFormatter.format(res.igstAmount());
@@ -983,7 +1009,7 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
                     row.lblItemMeta.getStyleClass().add("negative-text");
                 }
             } else {
-                row.lblItemMeta.setText("Avail: " + MoneyUtils.scaleDisplay(stockCheck.availableQty())
+                row.lblItemMeta.setText("Avail: " + MoneyUtils.scaleDisplay(stockCheck.baseAvailableQty())
                         + " " + item.unitSymbol() + " | " + taxNote);
                 row.lblItemMeta.getStyleClass().remove("negative-text");
                 if (!row.lblItemMeta.getStyleClass().contains("balance-hint-label")) {

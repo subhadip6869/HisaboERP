@@ -48,7 +48,7 @@ public final class GstSummaryReportGenerator implements FinancialReportGenerator
                 SELECT v.id, v.voucher_date, v.voucher_number, v.voucher_type_code,
                        v.place_of_supply_state_code, v.total_amount
                 FROM vouchers v
-                WHERE v.status = 'POSTED' AND v.voucher_type_code IN """ + voucherTypes + """
+                WHERE v.status = 'POSTED' AND v.is_optional = 0 AND v.voucher_type_code IN """ + voucherTypes + """
                   AND v.voucher_date >= ? AND v.voucher_date <= ?
                 ORDER BY v.voucher_date, v.id
                 """;

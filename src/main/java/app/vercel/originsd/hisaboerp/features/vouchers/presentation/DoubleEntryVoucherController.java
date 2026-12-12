@@ -1,9 +1,12 @@
 package app.vercel.originsd.hisaboerp.features.vouchers.presentation;
 
 import app.vercel.originsd.hisaboerp.core.accounting.AccountingValidationException;
+import app.vercel.originsd.hisaboerp.core.accounting.BalanceProjectionEngine.DraftLedgerLine;
+import app.vercel.originsd.hisaboerp.core.accounting.BalanceProjectionEngine.LedgerProjection;
 import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.accounting.SignedAmount;
 import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
@@ -11,7 +14,6 @@ import app.vercel.originsd.hisaboerp.features.vouchers.application.BillAllocatio
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.AutoBalanceCalculator;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.AutoBalanceCalculator.AutoBalanceState;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.AutoBalanceCalculator.BalanceLine;
-import app.vercel.originsd.hisaboerp.features.vouchers.domain.AutoBalanceCalculator.ProjectedBalance;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.BankAllocation;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.BillAllocation;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.CostCentre;
@@ -40,7 +42,9 @@ import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -62,6 +66,7 @@ public class DoubleEntryVoucherController implements VoucherFormController {
 
     private final VoucherTypeRuleRegistry ruleRegistry = VoucherTypeRuleRegistry.createDefault();
     private final List<RowSlot> rowSlots = new ArrayList<>();
+    private final Map<Long, SignedAmount> baseBalanceCache = new HashMap<>();
 
     private VoucherShellContext shell;
     private VoucherBehaviorProfile behaviorProfile;
@@ -145,6 +150,7 @@ public class DoubleEntryVoucherController implements VoucherFormController {
 
     @Override
     public void refreshMasters() {
+        baseBalanceCache.clear();
         shell.appContext().createAccountMasterService().ifPresent(acctService -> {
             List<Ledger> all = acctService.listActiveLedgers();
             this.detailOptions = shell.strategy().filterDetailLedgers(all, shell.configSupplier().get());
@@ -186,6 +192,7 @@ public class DoubleEntryVoucherController implements VoucherFormController {
 
     @Override
     public void resetForm() {
+        baseBalanceCache.clear();
         statutoryReason = null;
         lblStatutoryReason.setText("Regular Journal");
         rowsContainer.getChildren().clear();
@@ -306,6 +313,7 @@ public class DoubleEntryVoucherController implements VoucherFormController {
         if (rowSlots.isEmpty()) {
             appendRow(behaviorProfile.doubleEntryStartingSide(), null, null, null, false);
         }
+        baseBalanceCache.clear();
         updateAllBalanceHints();
         shell.notifyTotalsChanged().run();
     }
@@ -670,8 +678,11 @@ public class DoubleEntryVoucherController implements VoucherFormController {
         Ledger ledger = row.cmbLedger.getValue();
         BigDecimal amt = parseRowAmount(row);
         if (ledger == null || !MoneyUtils.isPositive(amt)) return;
+        Long excludeVoucherId = shell.editingVoucherIdSupplier() != null
+                ? shell.editingVoucherIdSupplier().get()
+                : null;
         List<PendingBill> pending = shell.appContext().createVoucherQueryRepository()
-                .map(q -> new BillAllocationService(q).findPendingBills(ledger.id()))
+                .map(q -> new BillAllocationService(q).findPendingBills(ledger.id(), excludeVoucherId))
                 .orElse(List.of());
         DrCr side = row.cmbSide.getValue() != null ? row.cmbSide.getValue() : behaviorProfile.doubleEntryStartingSide();
 
@@ -766,29 +777,38 @@ public class DoubleEntryVoucherController implements VoucherFormController {
     }
 
     private void updateAllBalanceHints() {
+        List<DraftLedgerLine> draftLines = collectDraftLedgerLines();
         for (RowSlot row : rowSlots) {
-            updateRowBalanceHint(row);
+            updateRowBalanceHint(row, draftLines);
         }
     }
 
     private void updateRowBalanceHint(RowSlot row) {
+        updateRowBalanceHint(row, collectDraftLedgerLines());
+    }
+
+    private void updateRowBalanceHint(RowSlot row, List<DraftLedgerLine> draftLines) {
         Ledger l = row.cmbLedger.getValue();
         if (l == null) {
             row.lblRowBalanceHint.setText("");
             return;
         }
-        BigDecimal amt = parseRowAmount(row);
-        DrCr side = row.cmbSide.getValue() != null ? row.cmbSide.getValue() : DrCr.DR;
-        String cur = IndianCurrencyFormatter.formatWithDrCr(l.currentBalance(), l.currentBalanceType());
-        if (MoneyUtils.isPositive(amt)) {
-            ProjectedBalance proj = AutoBalanceCalculator.calculateProjectedBalance(
-                    l.currentBalance(), l.currentBalanceType(), side, amt
-            );
-            row.lblRowBalanceHint.setText("Cur Bal: ₹ " + cur
-                    + "   →   Closing: ₹ " + IndianCurrencyFormatter.formatWithDrCr(proj.balance(), proj.side()));
-        } else {
-            row.lblRowBalanceHint.setText("Cur Bal: ₹ " + cur);
+        LedgerProjection proj = VoucherBalancePreviewHelper.computeProjection(
+                shell, baseBalanceCache, l, draftLines);
+        row.lblRowBalanceHint.setText(VoucherBalancePreviewHelper.formatHint(shell, proj));
+    }
+
+    private List<DraftLedgerLine> collectDraftLedgerLines() {
+        List<DraftLedgerLine> lines = new ArrayList<>();
+        for (RowSlot row : rowSlots) {
+            Ledger l = row.cmbLedger.getValue();
+            BigDecimal amt = parseRowAmount(row);
+            if (l != null && MoneyUtils.isPositive(amt)) {
+                DrCr side = row.cmbSide.getValue() != null ? row.cmbSide.getValue() : DrCr.DR;
+                lines.add(new DraftLedgerLine(l.id(), side, amt));
+            }
         }
+        return lines;
     }
 
     private void removeRow(RowSlot row) {

@@ -20,7 +20,11 @@ public interface VoucherQueryRepository {
 
     long resolveVoucherTypeId(VoucherParentType parentType);
 
-    List<PendingBill> findPendingBillsByLedger(long ledgerId);
+    List<PendingBill> findPendingBillsByLedger(long ledgerId, Long excludeVoucherId);
+
+    default List<PendingBill> findPendingBillsByLedger(long ledgerId) {
+        return findPendingBillsByLedger(ledgerId, null);
+    }
 
     Optional<BigDecimal> findLastItemRate(long stockItemId, VoucherParentType voucherType);
 

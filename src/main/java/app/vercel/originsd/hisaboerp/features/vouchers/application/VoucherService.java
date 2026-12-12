@@ -32,9 +32,11 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Orchestrates ACID voucher posting, ledger & stock balance updates, bill & bank allocations,
@@ -120,8 +122,8 @@ public final class VoucherService {
             Voucher saved = commandRepository.insert(conn, toInsert);
 
             if (!saved.optional()) {
-                applyLedgerEffects(conn, saved.entries(), false);
-                applyInventoryEffects(conn, saved.inventoryEntries(), false);
+                recomputeLedgerBalances(conn, collectLedgerIds(saved.entries()));
+                recomputeStockBalances(conn, collectStockItemIds(saved.inventoryEntries()));
             }
 
             auditLogService.record(
@@ -153,8 +155,8 @@ public final class VoucherService {
         return transactionManager.executeInTransaction(conn -> {
             commandRepository.markCancelled(conn, voucherId);
             if (!existing.optional()) {
-                applyLedgerEffects(conn, existing.entries(), true);
-                applyInventoryEffects(conn, existing.inventoryEntries(), true);
+                recomputeLedgerBalances(conn, collectLedgerIds(existing.entries()));
+                recomputeStockBalances(conn, collectStockItemIds(existing.inventoryEntries()));
             }
             auditLogService.record(
                     conn,
@@ -281,15 +283,23 @@ public final class VoucherService {
         );
 
         return transactionManager.executeInTransaction(conn -> {
+            Set<Long> affectedLedgers = new LinkedHashSet<>();
             if (!wasCancelled && !existing.optional()) {
-                applyLedgerEffects(conn, existing.entries(), true);
-                applyInventoryEffects(conn, existing.inventoryEntries(), true);
+                affectedLedgers.addAll(collectLedgerIds(existing.entries()));
             }
+            Set<Long> affectedItems = new LinkedHashSet<>();
+            if (!wasCancelled && !existing.optional()) {
+                affectedItems.addAll(collectStockItemIds(existing.inventoryEntries()));
+            }
+
             commandRepository.update(conn, finalVoucher);
+
             if (!finalVoucher.optional()) {
-                applyLedgerEffects(conn, finalVoucher.entries(), false);
-                applyInventoryEffects(conn, finalVoucher.inventoryEntries(), false);
+                affectedLedgers.addAll(collectLedgerIds(finalVoucher.entries()));
+                affectedItems.addAll(collectStockItemIds(finalVoucher.inventoryEntries()));
             }
+            recomputeLedgerBalances(conn, affectedLedgers);
+            recomputeStockBalances(conn, affectedItems);
             auditLogService.record(
                     conn,
                     "VOUCHER",
@@ -403,43 +413,39 @@ public final class VoucherService {
         return MoneyUtils.ZERO;
     }
 
-    private void applyLedgerEffects(Connection conn, List<VoucherEntry> entries, boolean reverse) throws SQLException {
-        for (VoucherEntry entry : entries) {
-            Ledger ledger = ledgerQueryRepository.findById(entry.ledgerId())
-                    .orElseThrow(() -> new AccountingValidationException("Ledger not found: " + entry.ledgerId()));
+    private static Set<Long> collectLedgerIds(List<VoucherEntry> entries) {
+        Set<Long> ids = new LinkedHashSet<>();
+        if (entries != null) {
+            for (VoucherEntry entry : entries) {
+                if (entry != null && entry.ledgerId() > 0) {
+                    ids.add(entry.ledgerId());
+                }
+            }
+        }
+        return ids;
+    }
 
-            BigDecimal signedCurrent = ledger.currentBalanceType() == DrCr.DR
-                    ? ledger.currentBalance()
-                    : ledger.currentBalance().negate();
+    private static Set<Long> collectStockItemIds(List<VoucherInventoryEntry> items) {
+        Set<Long> ids = new LinkedHashSet<>();
+        if (items != null) {
+            for (VoucherInventoryEntry inv : items) {
+                if (inv != null && inv.stockItemId() > 0) {
+                    ids.add(inv.stockItemId());
+                }
+            }
+        }
+        return ids;
+    }
 
-            DrCr effectiveType = reverse ? entry.entryType().opposite() : entry.entryType();
-            BigDecimal delta = effectiveType == DrCr.DR ? entry.amount() : entry.amount().negate();
-            BigDecimal updatedSigned = MoneyUtils.add(signedCurrent, delta);
-
-            DrCr newType = updatedSigned.signum() >= 0 ? DrCr.DR : DrCr.CR;
-            BigDecimal newAbs = updatedSigned.abs();
-            ledgerCommandRepository.updateCurrentBalance(conn, ledger.id(), newAbs, newType);
+    private void recomputeLedgerBalances(Connection conn, Set<Long> ledgerIds) throws SQLException {
+        for (Long ledgerId : ledgerIds) {
+            ledgerCommandRepository.recomputeCurrentBalance(conn, ledgerId);
         }
     }
 
-    private void applyInventoryEffects(Connection conn, List<VoucherInventoryEntry> items, boolean reverse) throws SQLException {
-        for (VoucherInventoryEntry inv : items) {
-            StockItem item = stockItemRepository.findItemById(inv.stockItemId())
-                    .orElseThrow(() -> new AccountingValidationException("Stock Item not found: " + inv.stockItemId()));
-
-            boolean isInward = inv.movementType() == VoucherInventoryEntry.MovementType.IN;
-            if (reverse) {
-                isInward = !isInward;
-            }
-
-            BigDecimal newQty = isInward
-                    ? MoneyUtils.add(item.currentQty(), inv.quantity())
-                    : MoneyUtils.subtract(item.currentQty(), inv.quantity());
-            BigDecimal newValue = isInward
-                    ? MoneyUtils.add(item.currentValue(), inv.amount())
-                    : MoneyUtils.subtract(item.currentValue(), inv.amount());
-
-            stockItemRepository.updateStockBalance(conn, item.id(), newQty, newValue);
+    private void recomputeStockBalances(Connection conn, Set<Long> stockItemIds) throws SQLException {
+        for (Long stockItemId : stockItemIds) {
+            stockItemRepository.recomputeStockBalance(conn, stockItemId);
         }
     }
 
