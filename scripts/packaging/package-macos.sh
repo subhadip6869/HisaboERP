@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_VERSION="${1:-${APP_VERSION:-1.0.1}}"
+APP_VERSION="${1:-${APP_VERSION:-2.0.0}}"
 JLINK_MODULES="java.base,java.sql,java.xml,java.desktop,java.logging,java.naming,java.net.http,java.management,java.scripting,jdk.unsupported,jdk.zipfs,jdk.crypto.ec"
 
 echo "==> Building JAR and copying runtime dependencies..."

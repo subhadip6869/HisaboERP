@@ -124,7 +124,7 @@ jobs:
           if [[ "${GITHUB_REF_NAME}" == v* ]]; then
             APP_VERSION="${GITHUB_REF_NAME#v}"
           else
-            APP_VERSION="1.0.1"
+            APP_VERSION="2.0.0"
           fi
           chmod +x scripts/packaging/package-linux.sh
           ./scripts/packaging/package-linux.sh deb "${APP_VERSION}"

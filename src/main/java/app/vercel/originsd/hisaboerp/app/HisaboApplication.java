@@ -106,7 +106,7 @@ public class HisaboApplication extends Application {
         if (implVersion != null && !implVersion.isBlank()) {
             return implVersion.trim();
         }
-        return "1.0.1";
+        return "2.0.0";
     }
 
     @Override

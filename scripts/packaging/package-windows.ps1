@@ -1,5 +1,5 @@
 param(
-    [string]$AppVersion = $(if ($env:APP_VERSION) { $env:APP_VERSION } else { "1.0.1" }),
+    [string]$AppVersion = $(if ($env:APP_VERSION) { $env:APP_VERSION } else { "2.0.0" }),
     [switch]$SkipBuild
 )
 

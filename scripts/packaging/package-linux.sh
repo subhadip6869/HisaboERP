@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PACKAGE_TYPE="${1:-deb}"
-APP_VERSION="${2:-${APP_VERSION:-1.0.1}}"
+APP_VERSION="${2:-${APP_VERSION:-2.0.0}}"
 JLINK_MODULES="java.base,java.sql,java.xml,java.desktop,java.logging,java.naming,java.net.http,java.management,java.scripting,jdk.unsupported,jdk.zipfs,jdk.crypto.ec"
 
 if [ "${PACKAGE_TYPE}" != "deb" ] && [ "${PACKAGE_TYPE}" != "rpm" ]; then
