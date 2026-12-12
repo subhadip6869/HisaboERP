@@ -284,11 +284,22 @@ class AccountsMasterUpgradeTest {
                 .isInstanceOf(AccountingValidationException.class)
                 .hasMessageContaining("Cannot delete ledger: used in 1 voucher");
 
-        // Ledger with zero vouchers CAN be soft-deleted
+        // Ledger with zero vouchers CAN be soft-deleted and its name can be reused immediately
         Ledger unused = acct.createLedger("Unused Stationery", groups.get("Indirect Expenses").id(),
                 BigDecimal.ZERO, DrCr.DR, null, "19");
         acct.deleteLedger(unused.id());
         assertThat(acct.listActiveLedgers()).noneMatch(l -> l.id() == unused.id());
+
+        Ledger recreated = acct.createLedger("Unused Stationery", groups.get("Indirect Expenses").id(),
+                new BigDecimal("100.00"), DrCr.DR, null, "19");
+        assertThat(recreated.id()).isNotEqualTo(unused.id());
+        assertThat(recreated.name()).isEqualTo("Unused Stationery");
+
+        // Deleting and recreating a second time (even with different casing) also succeeds
+        acct.deleteLedger(recreated.id());
+        Ledger recreatedAgain = acct.createLedger("unused stationery", groups.get("Indirect Expenses").id(),
+                BigDecimal.ZERO, DrCr.DR, null, "19");
+        assertThat(recreatedAgain.id()).isNotEqualTo(recreated.id());
     }
 
     @Test

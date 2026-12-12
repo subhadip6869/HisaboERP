@@ -75,7 +75,7 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
 
     @Override
     public Optional<Ledger> findByName(String name) {
-        String sql = BASE_SELECT + " WHERE l.name = ? COLLATE NOCASE";
+        String sql = BASE_SELECT + " WHERE l.name = ? COLLATE NOCASE AND l.is_active = 1";
         return transactionManager.executeReadOnly(conn -> {
             List<Ledger> list = queryList(conn, sql, ps -> ps.setString(1, name));
             return list.isEmpty() ? Optional.empty() : Optional.of(list.getFirst());
@@ -262,7 +262,13 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
 
     @Override
     public void softDelete(long ledgerId) {
-        String sql = "UPDATE ledgers SET is_active = 0, updated_at = datetime('now') WHERE id = ? AND is_system_default = 0";
+        String sql = """
+                UPDATE ledgers
+                SET is_active = 0,
+                    name = name || ' [deleted#' || id || ']',
+                    updated_at = datetime('now')
+                WHERE id = ? AND is_system_default = 0
+                """;
         transactionManager.executeVoidInTransaction(conn -> {
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setLong(1, ledgerId);
