@@ -510,3 +510,100 @@
     -fx-padding: 6px 10px;
 }
 
+.coa-segmented-bar {
+    -fx-background-color: #090D16;
+    -fx-border-color: #1E293B;
+    -fx-border-width: 1px;
+    -fx-border-radius: 5px;
+    -fx-background-radius: 5px;
+    -fx-padding: 2px;
+}
+
+.coa-seg-btn {
+    -fx-background-color: transparent;
+    -fx-text-fill: #94A3B8;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 4px 10px;
+    -fx-background-radius: 4px;
+    -fx-cursor: hand;
+}
+
+.coa-seg-btn:selected {
+    -fx-background-color: #0D9488;
+    -fx-text-fill: #FFFFFF;
+}
+
+.coa-section-box {
+    -fx-background-color: #0B1120;
+    -fx-border-color: #1E293B;
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 8px 10px;
+}
+
+.coa-ob-summary-bar {
+    -fx-background-color: #0B1120;
+    -fx-border-color: #1E293B;
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 7px 10px;
+}
+
+.coa-scroll-clean {
+    -fx-background: transparent;
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+
+.coa-scroll-clean > .viewport {
+    -fx-background-color: transparent;
+}
+
+.tree-table-view {
+    -fx-background-color: #111827;
+    -fx-border-color: #1E293B;
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+}
+
+.tree-table-view .column-header-background,
+.tree-table-view .column-header,
+.tree-table-view .filler,
+.tree-table-view .show-hide-columns-button {
+    -fx-background-color: #1E293B;
+    -fx-border-color: transparent #334155 #334155 transparent;
+}
+
+.tree-table-view .column-header .label {
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #E2E8F0;
+    -fx-padding: 5px 8px;
+}
+
+.tree-table-row-cell {
+    -fx-cell-size: 27px;
+    -fx-background-color: #111827;
+    -fx-border-color: transparent transparent #1E293B transparent;
+}
+
+.tree-table-row-cell .text {
+    -fx-fill: #F1F5F9;
+}
+
+.tree-table-row-cell:odd {
+    -fx-background-color: #141C2B;
+}
+
+.tree-table-row-cell:selected {
+    -fx-background-color: #134E4A;
+}
+
+.tree-table-row-cell:selected .text {
+    -fx-fill: #F8FAFC;
+}
+
+

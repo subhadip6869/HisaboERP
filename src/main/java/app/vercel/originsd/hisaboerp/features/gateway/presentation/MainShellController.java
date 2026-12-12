@@ -12,6 +12,7 @@ import app.vercel.originsd.hisaboerp.core.keyboard.SingleKeyHotkeyHandler;
 import app.vercel.originsd.hisaboerp.core.navigation.AppRoute;
 import app.vercel.originsd.hisaboerp.core.navigation.NavigationManager;
 import app.vercel.originsd.hisaboerp.core.navigation.NavigationManager.NavigationEntry;
+import app.vercel.originsd.hisaboerp.core.navigation.ViewLifecycle;
 import app.vercel.originsd.hisaboerp.core.theme.Theme;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 import app.vercel.originsd.hisaboerp.features.accounts.presentation.AccountsMasterController;
@@ -500,8 +501,8 @@ public class MainShellController {
             context.getFocusStack().popAndRestore();
             return;
         }
-        if (navigationManager.getCurrentController() instanceof VoucherShellController vch
-                && vch.dismissOverlaysIfOpen()) {
+        if (navigationManager.getCurrentController() instanceof ViewLifecycle lifecycle
+                && lifecycle.handleEscapeAction()) {
             return;
         }
         if (navigationManager.canGoBack()) {

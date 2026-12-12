@@ -4,6 +4,9 @@ import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
+import app.vercel.originsd.hisaboerp.features.accounts.domain.OpeningBalanceReconciler;
+import app.vercel.originsd.hisaboerp.features.accounts.domain.OpeningBalanceReconciler.OpeningBalanceEntry;
+import app.vercel.originsd.hisaboerp.features.accounts.domain.OpeningBalanceReconciler.OpeningBalanceSummary;
 import app.vercel.originsd.hisaboerp.features.reports.domain.DrillDownTarget;
 import app.vercel.originsd.hisaboerp.features.reports.domain.FinancialReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportFilter;
@@ -19,7 +22,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Generates Balance Sheet aggregating ASSET and LIABILITY groups plus Net Profit/Loss.
+ * Generates Balance Sheet aggregating ASSET and LIABILITY groups plus Net Profit/Loss
+ * and any non-zero Difference in Opening Balances.
  */
 public final class BalanceSheetReportGenerator implements FinancialReportGenerator {
 
@@ -41,12 +45,17 @@ public final class BalanceSheetReportGenerator implements FinancialReportGenerat
 
     @Override
     public ReportResult generate(ReportFilter filter) {
-        String sql = """
+        String bsSql = """
                 SELECT l.id, l.name, g.name AS group_name, g.nature, l.current_balance, l.current_balance_type
                 FROM ledgers l
                 JOIN account_groups g ON g.id = l.group_id
                 WHERE l.is_active = 1 AND g.nature IN ('ASSET', 'LIABILITY')
                 ORDER BY g.nature, g.sort_order, l.name
+                """;
+        String openingSql = """
+                SELECT opening_balance, opening_balance_type
+                FROM ledgers
+                WHERE is_active = 1
                 """;
         BigDecimal netProfit = pnlGenerator.computeNetProfit(filter);
 
@@ -55,7 +64,7 @@ public final class BalanceSheetReportGenerator implements FinancialReportGenerat
             BigDecimal totalAssetsDr = MoneyUtils.ZERO;
             BigDecimal totalLiabilitiesCr = MoneyUtils.ZERO;
 
-            try (PreparedStatement ps = conn.prepareStatement(sql);
+            try (PreparedStatement ps = conn.prepareStatement(bsSql);
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     BigDecimal bal = MoneyUtils.of(rs.getString("current_balance"));
@@ -90,6 +99,49 @@ public final class BalanceSheetReportGenerator implements FinancialReportGenerat
                 }
             }
 
+            List<OpeningBalanceEntry> openingEntries = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(openingSql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    openingEntries.add(new OpeningBalanceEntry(
+                            MoneyUtils.of(rs.getString("opening_balance")),
+                            DrCr.valueOf(rs.getString("opening_balance_type"))
+                    ));
+                }
+            }
+            OpeningBalanceSummary openingSummary = OpeningBalanceReconciler.reconcileEntries(openingEntries);
+            if (!openingSummary.isBalanced()) {
+                BigDecimal diffMag = openingSummary.netDifference();
+                if (openingSummary.balancingSide() == DrCr.DR) {
+                    totalAssetsDr = MoneyUtils.add(totalAssetsDr, diffMag);
+                    rows.add(new ReportRow(
+                            "Difference in Opening Balances",
+                            "Opening Balance Adjustment",
+                            diffMag,
+                            MoneyUtils.ZERO,
+                            null,
+                            null
+                    ));
+                } else {
+                    totalLiabilitiesCr = MoneyUtils.add(totalLiabilitiesCr, diffMag);
+                    rows.add(new ReportRow(
+                            "Difference in Opening Balances",
+                            "Opening Balance Adjustment",
+                            MoneyUtils.ZERO,
+                            diffMag,
+                            null,
+                            null
+                    ));
+                }
+            }
+
+            String summaryNote = "Assets (Dr): ₹ " + IndianCurrencyFormatter.format(totalAssetsDr)
+                    + "  |  Liabilities (Cr): ₹ " + IndianCurrencyFormatter.format(totalLiabilitiesCr);
+            if (!openingSummary.isBalanced()) {
+                summaryNote += "  |  Diff in Opening Balances: ₹ "
+                        + IndianCurrencyFormatter.format(openingSummary.netDifference());
+            }
+
             return new ReportResult(
                     ReportType.BALANCE_SHEET,
                     "Balance Sheet",
@@ -97,8 +149,7 @@ public final class BalanceSheetReportGenerator implements FinancialReportGenerat
                     rows,
                     totalAssetsDr,
                     totalLiabilitiesCr,
-                    "Assets (Dr): ₹ " + IndianCurrencyFormatter.format(totalAssetsDr)
-                            + "  |  Liabilities (Cr): ₹ " + IndianCurrencyFormatter.format(totalLiabilitiesCr)
+                    summaryNote
             );
         });
     }

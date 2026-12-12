@@ -2,24 +2,35 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.control.TreeTableColumn?>
+<?import javafx.scene.control.TreeTableView?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
 <VBox xmlns="http://javafx.com/javafx/21"
       xmlns:fx="http://javafx.com/fxml/1"
       fx:controller="app.vercel.originsd.hisaboerp.features.accounts.presentation.AccountsMasterController"
-      spacing="12">
+      spacing="10">
     <padding><Insets top="14" right="14" bottom="14" left="14"/></padding>
+
+    <fx:define>
+        <ToggleGroup fx:id="coaModeToggleGroup"/>
+    </fx:define>
 
     <GridPane hgap="14" vgap="14" VBox.vgrow="ALWAYS">
         <columnConstraints>
@@ -30,58 +41,330 @@
             <RowConstraints vgrow="ALWAYS"/>
         </rowConstraints>
 
-        <!-- Left: Ledgers List -->
+        <!-- LEFT PANEL: Dual-View Chart of Accounts + Opening Balance Summary Bar -->
         <VBox GridPane.columnIndex="0" styleClass="surface-card" spacing="8">
-            <HBox alignment="CENTER_LEFT" spacing="8">
-                <Label text="Chart of Accounts &amp; Ledgers" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+            <!-- Header + Segmented View Switcher -->
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Label text="Chart of Accounts" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+                <HBox styleClass="coa-segmented-bar" spacing="2">
+                    <ToggleButton fx:id="tglLedgersView" text="Ledgers" toggleGroup="$coaModeToggleGroup"
+                                  selected="true" styleClass="coa-seg-btn" focusTraversable="false"/>
+                    <ToggleButton fx:id="tglGroupsView" text="Account Groups" toggleGroup="$coaModeToggleGroup"
+                                  styleClass="coa-seg-btn" focusTraversable="false"/>
+                    <ToggleButton fx:id="tglTreeView" text="Hierarchy Tree" toggleGroup="$coaModeToggleGroup"
+                                  styleClass="coa-seg-btn" focusTraversable="false"/>
+                </HBox>
                 <Region HBox.hgrow="ALWAYS"/>
-                <TextField fx:id="txtSearchLedger" promptText="Search ledgers..." prefWidth="180"/>
-                <Button text="Edit Selected" styleClass="top-icon-btn" onAction="#onEditSelected"/>
-                <Button text="Delete" styleClass="top-icon-btn" onAction="#onDeleteSelected"/>
-                <Button text="Refresh" styleClass="top-icon-btn" onAction="#onRefresh"/>
+                <Button text="Refresh" styleClass="top-icon-btn" onAction="#onRefresh" focusTraversable="false"/>
             </HBox>
-            <TableView fx:id="tblLedgers" minHeight="260" prefHeight="340" VBox.vgrow="ALWAYS">
-                <columns>
-                    <TableColumn fx:id="colLedgerName" text="Ledger Name" prefWidth="200"/>
-                    <TableColumn fx:id="colGroup" text="Under Group" prefWidth="150"/>
-                    <TableColumn fx:id="colBalance" text="Current Balance" prefWidth="140"/>
-                    <TableColumn fx:id="colGstin" text="GSTIN" prefWidth="130"/>
-                </columns>
-            </TableView>
-            <Label fx:id="lblStatus" text="" styleClass="secondary-text"/>
+
+            <StackPane VBox.vgrow="ALWAYS">
+                <!-- VIEW 1: Ledgers View (Default) -->
+                <VBox fx:id="ledgersPane" spacing="8">
+                    <HBox alignment="CENTER_LEFT" spacing="6">
+                        <TextField fx:id="txtSearchLedger" promptText="Search ledgers / alias..." prefWidth="165"/>
+                        <ComboBox fx:id="cmbFilterGroup" prefWidth="175" promptText="Filter by Group"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button fx:id="btnNewLedger" text="New Ledger" styleClass="top-icon-btn"
+                                onAction="#onNewLedgerClick" focusTraversable="false"/>
+                        <Button fx:id="btnViewStatement" text="View Statement" styleClass="top-icon-btn"
+                                onAction="#onViewStatement" focusTraversable="false"/>
+                        <Button fx:id="btnEditLedger" text="Edit" styleClass="top-icon-btn"
+                                onAction="#onEditSelected" focusTraversable="false"/>
+                        <Button fx:id="btnDeleteLedger" text="Delete" styleClass="top-icon-btn"
+                                onAction="#onDeleteSelected" focusTraversable="false"/>
+                    </HBox>
+                    <TableView fx:id="tblLedgers" minHeight="240" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colLedgerName" text="Ledger Name" prefWidth="175" minWidth="120"/>
+                            <TableColumn fx:id="colGroup" text="Under Group" prefWidth="135" minWidth="100"/>
+                            <TableColumn fx:id="colOpeningBalance" text="Opening Balance" prefWidth="125" minWidth="95"/>
+                            <TableColumn fx:id="colCurrentBalance" text="Current Balance" prefWidth="130" minWidth="95"/>
+                            <TableColumn fx:id="colGstin" text="GSTIN" prefWidth="125" minWidth="90"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+
+                <!-- VIEW 2: Account Groups View -->
+                <VBox fx:id="groupsPane" spacing="8" visible="false" managed="false">
+                    <HBox alignment="CENTER_LEFT" spacing="6">
+                        <TextField fx:id="txtSearchGroup" promptText="Search account groups..." prefWidth="210"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="New Sub-Group" styleClass="top-icon-btn"
+                                onAction="#onNewGroupClick" focusTraversable="false"/>
+                        <Button fx:id="btnEditGroup" text="Edit Group" styleClass="top-icon-btn"
+                                onAction="#onEditSelectedGroup" focusTraversable="false"/>
+                        <Button fx:id="btnDeleteGroup" text="Delete Group" styleClass="top-icon-btn"
+                                onAction="#onDeleteSelectedGroup" focusTraversable="false"/>
+                    </HBox>
+                    <TableView fx:id="tblGroups" minHeight="180" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colGrpName" text="Group Name" prefWidth="210" minWidth="130"/>
+                            <TableColumn fx:id="colGrpParent" text="Parent Group" prefWidth="170" minWidth="110"/>
+                            <TableColumn fx:id="colGrpNature" text="Nature" prefWidth="100" minWidth="80"/>
+                            <TableColumn fx:id="colGrpOrigin" text="Origin" prefWidth="125" minWidth="95"/>
+                        </columns>
+                    </TableView>
+                    <VBox styleClass="coa-section-box" spacing="6">
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <Label fx:id="lblGroupFormTitle" text="Create Custom Sub-Group"
+                                   style="-fx-font-weight: bold; -fx-font-size: 12.5px;"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="lblInheritedNature" text="Nature: Asset" styleClass="secondary-text"/>
+                        </HBox>
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <TextField fx:id="txtSubGroupName" promptText="e.g. West Bengal Debtors"
+                                       HBox.hgrow="ALWAYS"/>
+                            <ComboBox fx:id="cmbParentGroup" prefWidth="215" promptText="Under Parent Group"/>
+                            <Button fx:id="btnCancelGroupEdit" text="Cancel" styleClass="top-icon-btn"
+                                    onAction="#onCancelGroupEdit" visible="false" managed="false"
+                                    focusTraversable="false"/>
+                            <Button fx:id="btnSaveSubGroup" text="Save Sub-Group" styleClass="brand-primary-btn"
+                                    onAction="#onSaveSubGroup" focusTraversable="false"/>
+                        </HBox>
+                    </VBox>
+                </VBox>
+
+                <!-- VIEW 3: Collapsible Hierarchy TreeTableView -->
+                <VBox fx:id="treePane" spacing="8" visible="false" managed="false">
+                    <HBox alignment="CENTER_LEFT" spacing="6">
+                        <Button text="Expand All" styleClass="top-icon-btn"
+                                onAction="#onExpandAllTree" focusTraversable="false"/>
+                        <Button text="Collapse All" styleClass="top-icon-btn"
+                                onAction="#onCollapseAllTree" focusTraversable="false"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="View Statement" styleClass="top-icon-btn"
+                                onAction="#onViewStatement" focusTraversable="false"/>
+                        <Button text="Edit Ledger" styleClass="top-icon-btn"
+                                onAction="#onEditTreeSelectedLedger" focusTraversable="false"/>
+                    </HBox>
+                    <TreeTableView fx:id="treeCoa" showRoot="false" minHeight="240" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TreeTableColumn fx:id="colTreeName" text="Primary Group -> Sub-Group -> Ledger"
+                                             prefWidth="260" minWidth="160"/>
+                            <TreeTableColumn fx:id="colTreeKind" text="Nature / Kind"
+                                             prefWidth="115" minWidth="85"/>
+                            <TreeTableColumn fx:id="colTreeOpening" text="Opening Balance"
+                                             prefWidth="145" minWidth="105"/>
+                            <TreeTableColumn fx:id="colTreeCurrent" text="Current Balance"
+                                             prefWidth="150" minWidth="110"/>
+                        </columns>
+                    </TreeTableView>
+                </VBox>
+            </StackPane>
+
+            <!-- Live Opening Balance Summary Bar + Inline Status -->
+            <VBox spacing="5">
+                <HBox styleClass="coa-ob-summary-bar" alignment="CENTER_LEFT" spacing="14">
+                    <Label fx:id="lblTotalOpeningDr" text="Total Opening Dr: ₹ 0.00" styleClass="debit-text"/>
+                    <Separator orientation="VERTICAL"/>
+                    <Label fx:id="lblTotalOpeningCr" text="Total Opening Cr: ₹ 0.00" styleClass="credit-text"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label fx:id="lblOpeningDiff" text="Diff in Opening Balances: ₹ 0.00" styleClass="credit-text"/>
+                </HBox>
+                <Label fx:id="lblStatus" text="" wrapText="true" styleClass="secondary-text"/>
+            </VBox>
         </VBox>
 
-        <!-- Right: Create / Alter Ledger -->
-        <VBox GridPane.columnIndex="1" styleClass="surface-card" spacing="10">
-            <Label fx:id="lblFormTitle" text="Create Ledger (Alt+C)" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+        <!-- RIGHT PANEL: Adaptive Context-Sensitive Ledger Form -->
+        <VBox fx:id="rightFormCard" GridPane.columnIndex="1" styleClass="surface-card" spacing="8">
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <Label fx:id="lblFormBadge" text="CREATE" styleClass="voucher-type-badge, voucher-badge-receipt"/>
+                <Label fx:id="lblFormTitle" text="Create New Ledger"
+                       style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label fx:id="lblSystemLedgerBadge" text="System Ledger"
+                       styleClass="voucher-type-badge, voucher-badge-contra"
+                       visible="false" managed="false"/>
+            </HBox>
             <Separator/>
-            <GridPane hgap="10" vgap="8">
-                <columnConstraints>
-                    <ColumnConstraints minWidth="120" prefWidth="130"/>
-                    <ColumnConstraints hgrow="ALWAYS"/>
-                </columnConstraints>
 
-                <Label text="Ledger Name *" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
-                <TextField fx:id="txtLedgerName" promptText="e.g. HDFC Bank Current A/c" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="coa-scroll-clean" VBox.vgrow="ALWAYS">
+                <VBox fx:id="formFieldsContainer" spacing="10">
+                    <padding><Insets top="2" right="4" bottom="4" left="2"/></padding>
 
-                <Label text="Under Group *" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
-                <ComboBox fx:id="cmbGroup" maxWidth="Infinity" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                    <!-- Always-Visible Core Section -->
+                    <GridPane hgap="10" vgap="8">
+                        <columnConstraints>
+                            <ColumnConstraints minWidth="115" prefWidth="125"/>
+                            <ColumnConstraints hgrow="ALWAYS"/>
+                        </columnConstraints>
 
-                <Label text="Opening Balance" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
-                <TextField fx:id="txtOpeningBalance" text="0.00" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        <Label text="Ledger Name *" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtLedgerName" promptText="e.g. HDFC Bank Current A/c"
+                                   GridPane.rowIndex="0" GridPane.columnIndex="1"/>
 
-                <Label text="Dr / Cr" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
-                <ComboBox fx:id="cmbDrCr" maxWidth="Infinity" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        <Label text="Alias / Code" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                        <TextField fx:id="txtAlias" promptText="Optional short code or alias"
+                                   GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
-                <Label text="GSTIN" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
-                <TextField fx:id="txtGstin" promptText="Optional 15-char GSTIN" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+                        <Label text="Under Group *" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                        <ComboBox fx:id="cmbGroup" maxWidth="Infinity"
+                                  GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
-                <Label text="State Code" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
-                <TextField fx:id="txtStateCode" text="19" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
-            </GridPane>
+                        <Label text="Opening Balance" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                        <HBox spacing="6" GridPane.rowIndex="3" GridPane.columnIndex="1">
+                            <TextField fx:id="txtOpeningBalance" text="0.00" HBox.hgrow="ALWAYS"/>
+                            <ComboBox fx:id="cmbDrCr" prefWidth="82"/>
+                        </HBox>
+                    </GridPane>
+
+                    <Label fx:id="lblPnlWarning"
+                           text="P&amp;L ledgers normally start at 0.00 for a new FY."
+                           styleClass="warning-text" wrapText="true" visible="false" managed="false"/>
+
+                    <Label fx:id="lblCurrentBalancePreview" text=""
+                           styleClass="balance-hint-label" visible="false" managed="false"/>
+
+                    <!-- Conditional Section 1: Party Ledgers (Sundry Debtors / Sundry Creditors) -->
+                    <VBox fx:id="secPartyDetails" styleClass="coa-section-box" spacing="8"
+                          visible="false" managed="false">
+                        <Label text="Party, GSTIN &amp; Credit Controls"
+                               style="-fx-font-weight: bold; -fx-font-size: 12.5px;"/>
+                        <GridPane hgap="8" vgap="7">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="110" prefWidth="120"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
+
+                            <Label text="GST Reg. Type" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <ComboBox fx:id="cmbGstRegType" maxWidth="Infinity"
+                                      GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="GSTIN" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <VBox spacing="2" GridPane.rowIndex="1" GridPane.columnIndex="1">
+                                <TextField fx:id="txtGstin" promptText="15-char GSTIN (auto-fills State &amp; PAN)"/>
+                                <Label fx:id="lblGstinHint" text="" wrapText="true"
+                                       style="-fx-font-size: 11px;" visible="false" managed="false"/>
+                            </VBox>
+
+                            <Label text="PAN" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="txtPan" promptText="10-char PAN"
+                                       GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                            <Label text="State / Code" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                            <HBox spacing="6" GridPane.rowIndex="3" GridPane.columnIndex="1">
+                                <TextField fx:id="txtStateName" promptText="State Name" HBox.hgrow="ALWAYS"/>
+                                <TextField fx:id="txtStateCode" promptText="19" prefWidth="58"/>
+                            </HBox>
+
+                            <Label text="Mailing Address" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                            <TextField fx:id="txtAddress" promptText="Street, City, PIN"
+                                       GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+
+                            <Label text="Phone / Email" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+                            <HBox spacing="6" GridPane.rowIndex="5" GridPane.columnIndex="1">
+                                <TextField fx:id="txtPhone" promptText="Phone" prefWidth="110"/>
+                                <TextField fx:id="txtEmail" promptText="Email" HBox.hgrow="ALWAYS"/>
+                            </HBox>
+
+                            <Label text="Bill-by-Bill" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+                            <CheckBox fx:id="chkBillByBill" text="Maintain balances bill-by-bill"
+                                      GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+
+                            <Label text="Credit Days / Limit" GridPane.rowIndex="7" GridPane.columnIndex="0"/>
+                            <HBox spacing="6" GridPane.rowIndex="7" GridPane.columnIndex="1">
+                                <TextField fx:id="txtCreditDays" promptText="Days (0)" prefWidth="82"/>
+                                <TextField fx:id="txtCreditLimit" promptText="Limit ₹ (0.00)" HBox.hgrow="ALWAYS"/>
+                            </HBox>
+                        </GridPane>
+                    </VBox>
+
+                    <!-- Conditional Section 2: Bank Accounts / Bank OD -->
+                    <VBox fx:id="secBankDetails" styleClass="coa-section-box" spacing="8"
+                          visible="false" managed="false">
+                        <Label text="Bank Account Details"
+                               style="-fx-font-weight: bold; -fx-font-size: 12.5px;"/>
+                        <GridPane hgap="8" vgap="7">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="110" prefWidth="120"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
+
+                            <Label text="Account Holder" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <TextField fx:id="txtAccountHolder" promptText="Account Holder Name"
+                                       GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Account No." GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <TextField fx:id="txtBankAccountNo" promptText="Bank Account Number"
+                                       GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                            <Label text="IFSC Code" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="txtIfscCode" promptText="e.g. HDFC0000123"
+                                       GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                            <Label text="Bank Name" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                            <TextField fx:id="txtBankName" promptText="e.g. HDFC Bank"
+                                       GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+
+                            <Label text="Branch Name" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+                            <TextField fx:id="txtBankBranch" promptText="Branch"
+                                       GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+                        </GridPane>
+                    </VBox>
+
+                    <!-- Conditional Section 3: Duties & Taxes -->
+                    <VBox fx:id="secTaxDetails" styleClass="coa-section-box" spacing="8"
+                          visible="false" managed="false">
+                        <Label text="Statutory Duty / Tax Configuration"
+                               style="-fx-font-weight: bold; -fx-font-size: 12.5px;"/>
+                        <GridPane hgap="8" vgap="7">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="110" prefWidth="120"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
+
+                            <Label text="Tax Type" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <ComboBox fx:id="cmbTaxType" maxWidth="Infinity"
+                                      GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Tax Head" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <ComboBox fx:id="cmbTaxHead" maxWidth="Infinity"
+                                      GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                            <Label text="Default Rate (%)" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="txtTaxRate" promptText="e.g. 9.00 or 18.00"
+                                       GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                        </GridPane>
+                    </VBox>
+
+                    <!-- Conditional Section 4: Sales / Purchase / Income / Expense -->
+                    <VBox fx:id="secRevenueExpenseDetails" styleClass="coa-section-box" spacing="8"
+                          visible="false" managed="false">
+                        <Label text="GST, HSN/SAC &amp; Cost Centre Options"
+                               style="-fx-font-weight: bold; -fx-font-size: 12.5px;"/>
+                        <GridPane hgap="8" vgap="7">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="110" prefWidth="120"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
+
+                            <Label text="GST Applicability" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <CheckBox fx:id="chkGstApplicable" text="GST Applicable"
+                                      GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Default HSN / SAC" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <TextField fx:id="txtHsnSac" promptText="e.g. 9983 or 8471"
+                                       GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                            <Label text="Default GST (%)" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <TextField fx:id="txtGstRate" promptText="0.00"
+                                       GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+
+                            <Label text="Cost Centres" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+                            <CheckBox fx:id="chkCostCentres" text="Enable Cost Centres"
+                                      GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        </GridPane>
+                    </VBox>
+                </VBox>
+            </ScrollPane>
+
+            <Separator/>
             <HBox alignment="CENTER_RIGHT" spacing="8">
-                <Button fx:id="btnCancelEdit" text="Cancel Edit" styleClass="top-icon-btn" onAction="#onCancelEdit" visible="false" managed="false"/>
-                <Button fx:id="btnSaveLedger" text="Save Ledger (Ctrl+A)" styleClass="brand-primary-btn" onAction="#onSaveLedger"/>
+                <Button fx:id="btnCancelEdit" text="New / Cancel (Esc)" styleClass="top-icon-btn"
+                        onAction="#onCancelEdit" focusTraversable="false"/>
+                <Button fx:id="btnSaveLedger" text="Save Ledger (Ctrl+A)" styleClass="brand-primary-btn"
+                        onAction="#onSaveLedger" focusTraversable="false"/>
             </HBox>
         </VBox>
     </GridPane>

@@ -31,9 +31,13 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                    l.current_balance, l.current_balance_type,
                    l.gstin, l.state_code, l.pan, l.registration_type,
                    l.credit_limit, l.credit_days,
-                    l.bank_account_no, l.ifsc_code, l.bank_name,
-                    l.is_system_default, l.is_active,
-                    l.bill_wise_enabled, l.cost_centres_enabled
+                   l.bank_account_no, l.ifsc_code, l.bank_name,
+                   l.is_system_default, l.is_active,
+                   l.bill_wise_enabled, l.cost_centres_enabled,
+                   l.state_name, l.address, l.phone, l.email,
+                   l.bank_account_holder, l.bank_branch,
+                   l.tax_type, l.tax_head, l.tax_rate,
+                   l.gst_applicable, l.hsn_sac
              FROM ledgers l
             JOIN account_groups g ON g.id = l.group_id
             """;
@@ -93,14 +97,61 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
     }
 
     @Override
+    public LedgerVoucherStats getPostedVoucherStats(long ledgerId) {
+        // Query distinct voucher count and sum debits/credits using BigDecimal to avoid float drift
+        String countSql = """
+                SELECT COUNT(DISTINCT v.id)
+                FROM voucher_entries ve
+                JOIN vouchers v ON v.id = ve.voucher_id
+                WHERE ve.ledger_id = ? AND v.status = 'POSTED'
+                """;
+        String entriesSql = """
+                SELECT ve.entry_type, ve.amount
+                FROM voucher_entries ve
+                JOIN vouchers v ON v.id = ve.voucher_id
+                WHERE ve.ledger_id = ? AND v.status = 'POSTED'
+                """;
+        return transactionManager.executeReadOnly(conn -> {
+            int count = 0;
+            try (PreparedStatement ps = conn.prepareStatement(countSql)) {
+                ps.setLong(1, ledgerId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        count = rs.getInt(1);
+                    }
+                }
+            }
+            BigDecimal debits = MoneyUtils.ZERO;
+            BigDecimal credits = MoneyUtils.ZERO;
+            try (PreparedStatement ps = conn.prepareStatement(entriesSql)) {
+                ps.setLong(1, ledgerId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        DrCr side = DrCr.valueOf(rs.getString("entry_type"));
+                        BigDecimal amt = MoneyUtils.of(rs.getString("amount"));
+                        if (side == DrCr.DR) {
+                            debits = MoneyUtils.add(debits, amt);
+                        } else {
+                            credits = MoneyUtils.add(credits, amt);
+                        }
+                    }
+                }
+            }
+            return new LedgerVoucherStats(count, debits, credits);
+        });
+    }
+
+    @Override
     public Ledger create(Ledger ledger) {
         String sql = """
                 INSERT INTO ledgers (name, alias, group_id, opening_balance, opening_balance_type,
                                      current_balance, current_balance_type, gstin, state_code, pan,
                                      registration_type, credit_limit, credit_days, bank_account_no,
                                      ifsc_code, bank_name, is_system_default, is_active,
-                                     bill_wise_enabled, cost_centres_enabled)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                                     bill_wise_enabled, cost_centres_enabled,
+                                     state_name, address, phone, email, bank_account_holder, bank_branch,
+                                     tax_type, tax_head, tax_rate, gst_applicable, hsn_sac)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         return transactionManager.executeInTransaction(conn -> {
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -123,6 +174,17 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                 ps.setInt(17, ledger.systemDefault() ? 1 : 0);
                 ps.setInt(18, ledger.billWiseEnabled() ? 1 : 0);
                 ps.setInt(19, ledger.costCentresEnabled() ? 1 : 0);
+                ps.setString(20, ledger.stateName());
+                ps.setString(21, ledger.address());
+                ps.setString(22, ledger.phone());
+                ps.setString(23, ledger.email());
+                ps.setString(24, ledger.bankAccountHolder());
+                ps.setString(25, ledger.bankBranch());
+                ps.setString(26, ledger.taxType());
+                ps.setString(27, ledger.taxHead());
+                ps.setString(28, MoneyUtils.toDbString(ledger.taxRate()));
+                ps.setInt(29, ledger.gstApplicable() ? 1 : 0);
+                ps.setString(30, ledger.hsnSac());
                 ps.executeUpdate();
                 try (ResultSet keys = ps.getGeneratedKeys()) {
                     keys.next();
@@ -136,10 +198,18 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
     @Override
     public void update(Ledger ledger) {
         String sql = """
-                UPDATE ledgers SET name = ?, alias = ?, group_id = ?, gstin = ?, state_code = ?,
-                       pan = ?, registration_type = ?, credit_limit = ?, credit_days = ?,
+                UPDATE ledgers SET name = ?, alias = ?, group_id = ?,
+                       opening_balance = ?, opening_balance_type = ?,
+                       current_balance = ?, current_balance_type = ?,
+                       gstin = ?, state_code = ?, pan = ?, registration_type = ?,
+                       credit_limit = ?, credit_days = ?,
                        bank_account_no = ?, ifsc_code = ?, bank_name = ?,
-                       bill_wise_enabled = ?, cost_centres_enabled = ?, updated_at = datetime('now')
+                       bill_wise_enabled = ?, cost_centres_enabled = ?,
+                       state_name = ?, address = ?, phone = ?, email = ?,
+                       bank_account_holder = ?, bank_branch = ?,
+                       tax_type = ?, tax_head = ?, tax_rate = ?,
+                       gst_applicable = ?, hsn_sac = ?,
+                       updated_at = datetime('now')
                 WHERE id = ?
                 """;
         transactionManager.executeVoidInTransaction(conn -> {
@@ -147,18 +217,33 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                 ps.setString(1, ledger.name().trim());
                 ps.setString(2, ledger.alias());
                 ps.setLong(3, ledger.groupId());
-                ps.setString(4, ledger.gstin());
-                ps.setString(5, ledger.stateCode());
-                ps.setString(6, ledger.pan());
-                ps.setString(7, ledger.registrationType().name());
-                ps.setString(8, MoneyUtils.toDbString(ledger.creditLimit()));
-                ps.setInt(9, ledger.creditDays());
-                ps.setString(10, ledger.bankAccountNo());
-                ps.setString(11, ledger.ifscCode());
-                ps.setString(12, ledger.bankName());
-                ps.setInt(13, ledger.billWiseEnabled() ? 1 : 0);
-                ps.setInt(14, ledger.costCentresEnabled() ? 1 : 0);
-                ps.setLong(15, ledger.id());
+                ps.setString(4, MoneyUtils.toDbString(ledger.openingBalance()));
+                ps.setString(5, ledger.openingBalanceType().name());
+                ps.setString(6, MoneyUtils.toDbString(ledger.currentBalance()));
+                ps.setString(7, ledger.currentBalanceType().name());
+                ps.setString(8, ledger.gstin());
+                ps.setString(9, ledger.stateCode());
+                ps.setString(10, ledger.pan());
+                ps.setString(11, ledger.registrationType().name());
+                ps.setString(12, MoneyUtils.toDbString(ledger.creditLimit()));
+                ps.setInt(13, ledger.creditDays());
+                ps.setString(14, ledger.bankAccountNo());
+                ps.setString(15, ledger.ifscCode());
+                ps.setString(16, ledger.bankName());
+                ps.setInt(17, ledger.billWiseEnabled() ? 1 : 0);
+                ps.setInt(18, ledger.costCentresEnabled() ? 1 : 0);
+                ps.setString(19, ledger.stateName());
+                ps.setString(20, ledger.address());
+                ps.setString(21, ledger.phone());
+                ps.setString(22, ledger.email());
+                ps.setString(23, ledger.bankAccountHolder());
+                ps.setString(24, ledger.bankBranch());
+                ps.setString(25, ledger.taxType());
+                ps.setString(26, ledger.taxHead());
+                ps.setString(27, MoneyUtils.toDbString(ledger.taxRate()));
+                ps.setInt(28, ledger.gstApplicable() ? 1 : 0);
+                ps.setString(29, ledger.hsnSac());
+                ps.setLong(30, ledger.id());
                 ps.executeUpdate();
             }
         });
@@ -227,7 +312,18 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                 rs.getInt("is_system_default") == 1,
                 rs.getInt("is_active") == 1,
                 rs.getInt("bill_wise_enabled") == 1,
-                rs.getInt("cost_centres_enabled") == 1
+                rs.getInt("cost_centres_enabled") == 1,
+                rs.getString("state_name"),
+                rs.getString("address"),
+                rs.getString("phone"),
+                rs.getString("email"),
+                rs.getString("bank_account_holder"),
+                rs.getString("bank_branch"),
+                rs.getString("tax_type"),
+                rs.getString("tax_head"),
+                MoneyUtils.of(rs.getString("tax_rate")),
+                rs.getInt("gst_applicable") == 1,
+                rs.getString("hsn_sac")
         );
     }
 }

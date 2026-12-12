@@ -20,4 +20,12 @@ public interface ViewLifecycle {
     default boolean hasUnsavedChanges() {
         return false;
     }
+
+    /**
+     * Allows a screen to intercept Esc (e.g. closing an inline drawer or exiting Edit mode)
+     * before NavigationManager pops the history stack.
+     */
+    default boolean handleEscapeAction() {
+        return false;
+    }
 }

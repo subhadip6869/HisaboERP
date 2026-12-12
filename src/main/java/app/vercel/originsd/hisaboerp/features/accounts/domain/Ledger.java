@@ -32,7 +32,18 @@ public record Ledger(
         boolean systemDefault,
         boolean active,
         boolean billWiseEnabled,
-        boolean costCentresEnabled
+        boolean costCentresEnabled,
+        String stateName,
+        String address,
+        String phone,
+        String email,
+        String bankAccountHolder,
+        String bankBranch,
+        String taxType,
+        String taxHead,
+        BigDecimal taxRate,
+        boolean gstApplicable,
+        String hsnSac
 ) {
     public Ledger(
             long id,
@@ -65,6 +76,40 @@ public record Ledger(
         );
     }
 
+    public Ledger(
+            long id,
+            String name,
+            String alias,
+            long groupId,
+            String groupName,
+            BigDecimal openingBalance,
+            DrCr openingBalanceType,
+            BigDecimal currentBalance,
+            DrCr currentBalanceType,
+            String gstin,
+            String stateCode,
+            String pan,
+            GstRegistrationType registrationType,
+            BigDecimal creditLimit,
+            int creditDays,
+            String bankAccountNo,
+            String ifscCode,
+            String bankName,
+            boolean systemDefault,
+            boolean active,
+            boolean billWiseEnabled,
+            boolean costCentresEnabled
+    ) {
+        this(
+                id, name, alias, groupId, groupName,
+                openingBalance, openingBalanceType, currentBalance, currentBalanceType,
+                gstin, stateCode, pan, registrationType, creditLimit, creditDays,
+                bankAccountNo, ifscCode, bankName, systemDefault, active,
+                billWiseEnabled, costCentresEnabled,
+                null, null, null, null, null, null, null, null, MoneyUtils.ZERO, false, null
+        );
+    }
+
     public static boolean isDefaultBillWiseGroup(String groupName) {
         return "Sundry Debtors".equalsIgnoreCase(groupName)
                 || "Sundry Creditors".equalsIgnoreCase(groupName);
@@ -80,6 +125,7 @@ public record Ledger(
         openingBalance = MoneyUtils.scaleInternal(openingBalance);
         currentBalance = MoneyUtils.scaleInternal(currentBalance);
         creditLimit = MoneyUtils.scaleInternal(creditLimit);
+        taxRate = MoneyUtils.scaleInternal(taxRate);
         Objects.requireNonNull(openingBalanceType, "openingBalanceType must not be null");
         Objects.requireNonNull(currentBalanceType, "currentBalanceType must not be null");
         if (registrationType == null) {

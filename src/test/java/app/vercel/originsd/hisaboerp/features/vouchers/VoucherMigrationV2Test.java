@@ -42,7 +42,7 @@ class VoucherMigrationV2Test {
     void migratesV2TablesColumnsAndPersistsPerCompanyF12Config() {
         Path dbFile = tempDir.resolve("20001").resolve("company.sqlite");
         MigrateResult result = FlywayMigrationRunner.migrate(dbFile);
-        assertThat(result.targetSchemaVersion).isEqualTo("2");
+        assertThat(Integer.parseInt(result.targetSchemaVersion)).isGreaterThanOrEqualTo(2);
 
         try (ConnectionManager cm = new ConnectionManager(dbFile)) {
             TransactionManager tm = new TransactionManager(cm);

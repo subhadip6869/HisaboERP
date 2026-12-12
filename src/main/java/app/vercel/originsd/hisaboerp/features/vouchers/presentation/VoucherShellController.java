@@ -225,6 +225,11 @@ public class VoucherShellController implements ViewLifecycle {
         return dirty;
     }
 
+    @Override
+    public boolean handleEscapeAction() {
+        return dismissOverlaysIfOpen();
+    }
+
     /**
      * Closes slide-out F12 drawer if open so Esc dismisses overlays before leaving screen.
      */

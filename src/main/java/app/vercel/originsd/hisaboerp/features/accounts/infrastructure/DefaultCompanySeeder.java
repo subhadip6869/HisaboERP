@@ -75,8 +75,8 @@ public final class DefaultCompanySeeder implements CompanySeeder {
             int sortOrder
     ) throws SQLException {
         String sql = """
-                INSERT INTO account_groups (name, parent_id, nature, is_primary, affects_gross_profit, sort_order)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO account_groups (name, parent_id, nature, is_primary, affects_gross_profit, sort_order, is_system_default)
+                VALUES (?, ?, ?, ?, ?, ?, 1)
                 """;
         try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, name);

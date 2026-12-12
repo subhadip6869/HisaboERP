@@ -1,5 +1,6 @@
 package app.vercel.originsd.hisaboerp.features.accounts.domain;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -7,6 +8,9 @@ import java.util.Optional;
  * ISP-segregated read-only repository for Ledger queries.
  */
 public interface LedgerQueryRepository {
+
+    record LedgerVoucherStats(int postedVoucherCount, BigDecimal totalPostedDebits, BigDecimal totalPostedCredits) {
+    }
 
     List<Ledger> findAllActive();
 
@@ -17,4 +21,6 @@ public interface LedgerQueryRepository {
     Optional<Ledger> findByName(String name);
 
     List<Ledger> findByGroupNames(List<String> groupNames);
+
+    LedgerVoucherStats getPostedVoucherStats(long ledgerId);
 }

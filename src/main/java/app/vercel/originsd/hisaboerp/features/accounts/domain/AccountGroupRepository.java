@@ -15,4 +15,12 @@ public interface AccountGroupRepository {
     Optional<AccountGroup> findByName(String name);
 
     AccountGroup create(String name, Long parentId, AccountNature nature, boolean affectsGrossProfit);
+
+    void update(long groupId, String name, Long parentId, AccountNature nature, boolean affectsGrossProfit);
+
+    void delete(long groupId);
+
+    int countChildGroups(long groupId);
+
+    int countActiveLedgers(long groupId);
 }
