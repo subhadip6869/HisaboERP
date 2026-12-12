@@ -8,6 +8,7 @@ import app.vercel.originsd.hisaboerp.core.keyboard.ShortcutRegistry;
 import app.vercel.originsd.hisaboerp.core.navigation.ViewLifecycle;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyFeatures;
 import app.vercel.originsd.hisaboerp.features.accounts.presentation.QuickLedgerModal;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.VoucherPostingOrchestrator;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.SideLabelStyle;
@@ -276,6 +277,7 @@ public class VoucherShellController implements ViewLifecycle {
             suppressDirtyTracking = true;
             try {
                 activeBodyController.refreshMasters();
+                activeBodyController.applyF12Config(activeConfig);
             } finally {
                 suppressDirtyTracking = prevSuppress;
             }
@@ -342,7 +344,16 @@ public class VoucherShellController implements ViewLifecycle {
         btnToggleMode.setManaged(canSwitch);
     }
 
+    private CompanyFeatures activeFeatures() {
+        return context != null
+                ? context.getActiveSession().map(s -> CompanyFeatures.fromProfile(s.getProfile())).orElse(CompanyFeatures.defaults())
+                : CompanyFeatures.defaults();
+    }
+
     private VoucherTemplateMode resolveSupportedOrAvailableMode(VoucherTemplateMode requested) {
+        if (requested == VoucherTemplateMode.ITEM_INVOICE && !activeFeatures().enableInventory()) {
+            requested = VoucherTemplateMode.ACCOUNTING_INVOICE;
+        }
         if (getClass().getResource(requested.getFxmlResourcePath()) != null) {
             return requested;
         }

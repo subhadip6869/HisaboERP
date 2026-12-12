@@ -87,8 +87,20 @@ public final class BalanceSheetReportGenerator implements FinancialReportGenerat
                 }
             }
 
-            BigDecimal closingStockValue = new SqliteStockItemRepository(transactionManager)
-                    .computeTotalClosingStockValue(filter.toDate());
+            boolean integrateStock = true;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT enable_inventory, integrate_accounts_with_inventory FROM company_profile WHERE id = 1");
+                 ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    integrateStock = rs.getInt("enable_inventory") == 1
+                            && rs.getInt("integrate_accounts_with_inventory") == 1;
+                }
+            } catch (Exception ignored) {
+                // Default true
+            }
+            BigDecimal closingStockValue = integrateStock
+                    ? new SqliteStockItemRepository(transactionManager).computeTotalClosingStockValue(filter.toDate())
+                    : MoneyUtils.ZERO;
             if (MoneyUtils.isPositive(closingStockValue)) {
                 totalAssetsDr = MoneyUtils.add(totalAssetsDr, closingStockValue);
                 rows.add(new ReportRow(

@@ -19,6 +19,8 @@ import app.vercel.originsd.hisaboerp.features.accounts.presentation.AccountsMast
 import app.vercel.originsd.hisaboerp.features.accounts.presentation.QuickLedgerModal;
 import app.vercel.originsd.hisaboerp.features.banking.presentation.BankingController;
 import app.vercel.originsd.hisaboerp.features.company.domain.ActiveCompanyChangedEvent;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyFeatures;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyFeaturesChangedEvent;
 import app.vercel.originsd.hisaboerp.features.company.domain.CompanyProfile;
 import app.vercel.originsd.hisaboerp.features.company.presentation.CompanyFeaturesModal;
 import app.vercel.originsd.hisaboerp.features.company.presentation.CompanyManagementController;
@@ -184,6 +186,8 @@ public class MainShellController {
         registerNavigationHotkeys();
 
         context.getEventBus().subscribe(ActiveCompanyChangedEvent.class, this::onActiveCompanyChanged);
+        context.getEventBus().subscribe(CompanyFeaturesChangedEvent.class, e ->
+                Platform.runLater(() -> applyCompanyFeatures(e.features())));
         context.getEventBus().subscribe(OpenVoucherForAlterEvent.class, this::onOpenVoucherForAlter);
         context.getEventBus().subscribe(OpenReportDrillDownEvent.class, this::onOpenReportDrillDown);
         autoOpenLastCompany();
@@ -354,9 +358,44 @@ public class MainShellController {
                 lblSelectedCompanyName.setText(company.name() + " [" + company.companyCode() + "]");
                 lblCurrentPeriod.setText(fy.formatPeriod());
                 navigationManager.setCompanySuffix(company.name());
+                applyCompanyFeatures(CompanyFeatures.fromProfile(company));
             }
             navigationManager.forceResetToOverview();
         });
+    }
+
+    private void applyCompanyFeatures(CompanyFeatures f) {
+        if (f == null) return;
+        setNavVisible(navInventory, f.enableInventory());
+        setNavVisible(navBanking, f.enableBankingBrs());
+        boolean showStatutory = f.enableGst() || f.enableTds();
+        setNavVisible(navGst, showStatutory);
+        if (navGst.getGraphic() instanceof javafx.scene.layout.HBox box && box.getChildren().size() >= 2
+                && box.getChildren().get(1) instanceof Label lbl) {
+            if (f.enableGst() && f.enableTds()) {
+                lbl.setText("GST & TDS Returns");
+            } else if (f.enableTds()) {
+                lbl.setText("TDS Returns");
+            } else {
+                lbl.setText("GST Returns");
+            }
+        }
+        AppRoute current = navigationManager.getCurrentRoute();
+        if ((current == AppRoute.INVENTORY && !f.enableInventory())
+                || (current == AppRoute.BANKING && !f.enableBankingBrs())
+                || (current == AppRoute.GST_RETURNS && !showStatutory)) {
+            navigationManager.forceResetToOverview();
+        }
+        if (navigationManager.getCurrentController() instanceof ViewLifecycle lifecycle) {
+            lifecycle.onShow();
+        }
+    }
+
+    private static void setNavVisible(Node node, boolean visible) {
+        if (node != null) {
+            node.setVisible(visible);
+            node.setManaged(visible);
+        }
     }
 
     private void updateCompanyScopedControlsState(boolean companyActive) {

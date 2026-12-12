@@ -20,8 +20,12 @@ public final class SqliteCompanyRepository implements CompanyRepository {
                 id, company_code, name, mailing_name, address, state_name, state_code,
                 pincode, phone, email, gstin, pan, financial_year_start, books_beginning_from,
                 base_currency_symbol, base_currency_name, decimal_places,
-                enable_inventory, enable_gst, enable_tds, enable_cost_centres
-            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                enable_inventory, enable_gst, enable_tds, enable_cost_centres,
+                enable_bill_by_bill, enable_credit_limit_checks, enable_banking_brs,
+                integrate_accounts_with_inventory, enable_multiple_godowns,
+                enable_alternate_units, enable_separate_discount_col, block_negative_stock,
+                gst_reg_type, gst_periodicity, tds_tan, tds_deductor_type
+            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
     private static final String UPDATE_SQL = """
@@ -29,6 +33,10 @@ public final class SqliteCompanyRepository implements CompanyRepository {
                 name = ?, mailing_name = ?, address = ?, state_name = ?, state_code = ?,
                 pincode = ?, phone = ?, email = ?, gstin = ?, pan = ?,
                 enable_inventory = ?, enable_gst = ?, enable_tds = ?, enable_cost_centres = ?,
+                enable_bill_by_bill = ?, enable_credit_limit_checks = ?, enable_banking_brs = ?,
+                integrate_accounts_with_inventory = ?, enable_multiple_godowns = ?,
+                enable_alternate_units = ?, enable_separate_discount_col = ?, block_negative_stock = ?,
+                gst_reg_type = ?, gst_periodicity = ?, tds_tan = ?, tds_deductor_type = ?,
                 updated_at = datetime('now')
             WHERE id = 1
             """;
@@ -37,7 +45,11 @@ public final class SqliteCompanyRepository implements CompanyRepository {
             SELECT id, company_code, name, mailing_name, address, state_name, state_code,
                    pincode, phone, email, gstin, pan, financial_year_start, books_beginning_from,
                    base_currency_symbol, base_currency_name, decimal_places,
-                   enable_inventory, enable_gst, enable_tds, enable_cost_centres
+                   enable_inventory, enable_gst, enable_tds, enable_cost_centres,
+                   enable_bill_by_bill, enable_credit_limit_checks, enable_banking_brs,
+                   integrate_accounts_with_inventory, enable_multiple_godowns,
+                   enable_alternate_units, enable_separate_discount_col, block_negative_stock,
+                   gst_reg_type, gst_periodicity, tds_tan, tds_deductor_type
             FROM company_profile WHERE id = 1
             """;
 
@@ -64,6 +76,18 @@ public final class SqliteCompanyRepository implements CompanyRepository {
             ps.setInt(18, p.enableGst() ? 1 : 0);
             ps.setInt(19, p.enableTds() ? 1 : 0);
             ps.setInt(20, p.enableCostCentres() ? 1 : 0);
+            ps.setInt(21, p.enableBillByBill() ? 1 : 0);
+            ps.setInt(22, p.enableCreditLimitChecks() ? 1 : 0);
+            ps.setInt(23, p.enableBankingBrs() ? 1 : 0);
+            ps.setInt(24, p.integrateAccountsWithInventory() ? 1 : 0);
+            ps.setInt(25, p.enableMultipleGodowns() ? 1 : 0);
+            ps.setInt(26, p.enableAlternateUnits() ? 1 : 0);
+            ps.setInt(27, p.enableSeparateDiscountCol() ? 1 : 0);
+            ps.setInt(28, p.blockNegativeStock() ? 1 : 0);
+            ps.setString(29, p.gstRegType());
+            ps.setString(30, p.gstPeriodicity());
+            ps.setString(31, p.tdsTan());
+            ps.setString(32, p.tdsDeductorType());
             ps.executeUpdate();
         }
     }
@@ -85,6 +109,18 @@ public final class SqliteCompanyRepository implements CompanyRepository {
             ps.setInt(12, p.enableGst() ? 1 : 0);
             ps.setInt(13, p.enableTds() ? 1 : 0);
             ps.setInt(14, p.enableCostCentres() ? 1 : 0);
+            ps.setInt(15, p.enableBillByBill() ? 1 : 0);
+            ps.setInt(16, p.enableCreditLimitChecks() ? 1 : 0);
+            ps.setInt(17, p.enableBankingBrs() ? 1 : 0);
+            ps.setInt(18, p.integrateAccountsWithInventory() ? 1 : 0);
+            ps.setInt(19, p.enableMultipleGodowns() ? 1 : 0);
+            ps.setInt(20, p.enableAlternateUnits() ? 1 : 0);
+            ps.setInt(21, p.enableSeparateDiscountCol() ? 1 : 0);
+            ps.setInt(22, p.blockNegativeStock() ? 1 : 0);
+            ps.setString(23, p.gstRegType());
+            ps.setString(24, p.gstPeriodicity());
+            ps.setString(25, p.tdsTan());
+            ps.setString(26, p.tdsDeductorType());
             ps.executeUpdate();
         }
     }
@@ -117,7 +153,19 @@ public final class SqliteCompanyRepository implements CompanyRepository {
                     rs.getInt("enable_inventory") == 1,
                     rs.getInt("enable_gst") == 1,
                     rs.getInt("enable_tds") == 1,
-                    rs.getInt("enable_cost_centres") == 1
+                    rs.getInt("enable_cost_centres") == 1,
+                    rs.getInt("enable_bill_by_bill") == 1,
+                    rs.getInt("enable_credit_limit_checks") == 1,
+                    rs.getInt("enable_banking_brs") == 1,
+                    rs.getInt("integrate_accounts_with_inventory") == 1,
+                    rs.getInt("enable_multiple_godowns") == 1,
+                    rs.getInt("enable_alternate_units") == 1,
+                    rs.getInt("enable_separate_discount_col") == 1,
+                    rs.getInt("block_negative_stock") == 1,
+                    rs.getString("gst_reg_type"),
+                    rs.getString("gst_periodicity"),
+                    rs.getString("tds_tan"),
+                    rs.getString("tds_deductor_type")
             ));
         }
     }

@@ -12,6 +12,9 @@ import app.vercel.originsd.hisaboerp.core.navigation.ViewLifecycle;
 import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMasterService;
 import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMasterService.LedgerSaveRequest;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.AccountGroup;
+import app.vercel.originsd.hisaboerp.features.accounts.domain.CostCentre;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyFeatures;
+import app.vercel.originsd.hisaboerp.features.statutory.domain.TdsSection;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.LedgerQueryRepository.LedgerVoucherStats;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.OpeningBalanceReconciler;
@@ -99,6 +102,7 @@ public class AccountsMasterController implements ViewLifecycle {
     @FXML private ToggleButton tglLedgersView;
     @FXML private ToggleButton tglGroupsView;
     @FXML private ToggleButton tglTreeView;
+    @FXML private ToggleButton tglCostCentresView;
 
     @FXML private VBox ledgersPane;
     @FXML private TextField txtSearchLedger;
@@ -184,12 +188,30 @@ public class AccountsMasterController implements ViewLifecycle {
     @FXML private TextField txtGstRate;
     @FXML private CheckBox chkCostCentres;
 
+    @FXML private VBox secTdsDetails;
+    @FXML private CheckBox chkTdsDeductible;
+    @FXML private ComboBox<String> cmbTdsDeducteeType;
+    @FXML private ComboBox<TdsSection> cmbDefaultTdsSection;
+
+    @FXML private VBox costCentresPane;
+    @FXML private TableView<CostCentre> tblCostCentres;
+    @FXML private TableColumn<CostCentre, String> colCcName;
+    @FXML private TableColumn<CostCentre, String> colCcParent;
+    @FXML private TableColumn<CostCentre, String> colCcCategory;
+    @FXML private Label lblCcFormTitle;
+    @FXML private TextField txtCcName;
+    @FXML private ComboBox<CostCentre> cmbCcParent;
+    @FXML private TextField txtCcCategory;
+    @FXML private Button btnDeleteCc;
+
     @FXML private Button btnCancelEdit;
     @FXML private Button btnSaveLedger;
 
     private ApplicationContext context;
     private Ledger editingLedger;
     private AccountGroup editingGroup;
+    private CostCentre editingCostCentre;
+    private List<CostCentre> cachedCostCentres = List.of();
     private final Map<Long, AccountGroup> groupsById = new HashMap<>();
     private List<AccountGroup> cachedGroups = List.of();
     private List<Ledger> cachedLedgers = List.of();
@@ -202,9 +224,14 @@ public class AccountsMasterController implements ViewLifecycle {
         configureGroupsTable();
         configureTreeTable();
         configureRightForm();
+        configureCostCentresTab();
+        configureTdsSection();
         onRefresh();
+        reloadCostCentresAndTds();
+        applyFeatureVisibility();
         TableTooltipSupport.enableCellTooltips(tblLedgers);
         TableTooltipSupport.enableCellTooltips(tblGroups);
+        TableTooltipSupport.enableCellTooltips(tblCostCentres);
         TableTooltipSupport.enableTreeCellTooltips(treeCoa);
         TooltipHelper.installOnTextField(txtSearchLedger, "Filter ledgers by Name, Alias, or GSTIN");
         TooltipHelper.bindDynamicValue(cmbFilterGroup, "Filter Ledgers by Account Group");
@@ -224,9 +251,109 @@ public class AccountsMasterController implements ViewLifecycle {
             boolean showLedgers = newT == tglLedgersView;
             boolean showGroups = newT == tglGroupsView;
             boolean showTree = newT == tglTreeView;
+            boolean showCc = newT == tglCostCentresView;
             setVisibleManaged(ledgersPane, showLedgers);
             setVisibleManaged(groupsPane, showGroups);
             setVisibleManaged(treePane, showTree);
+            setVisibleManaged(costCentresPane, showCc);
+        });
+    }
+
+    private void configureCostCentresTab() {
+        tblCostCentres.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        colCcName.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().name()));
+        colCcParent.setCellValueFactory(c -> {
+            Long pid = c.getValue().parentId();
+            if (pid == null) return new SimpleStringProperty("(Primary)");
+            return new SimpleStringProperty(cachedCostCentres.stream()
+                    .filter(cc -> cc.id() == pid).map(CostCentre::name).findFirst().orElse(""));
+        });
+        colCcCategory.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().category()));
+        cmbCcParent.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(CostCentre c) { return c == null ? "(Primary)" : c.name(); }
+            @Override public CostCentre fromString(String s) { return null; }
+        });
+        tblCostCentres.getSelectionModel().selectedItemProperty().addListener((obs, o, n) -> {
+            if (n == null) {
+                btnDeleteCc.setDisable(true);
+                return;
+            }
+            editingCostCentre = n;
+            lblCcFormTitle.setText("Edit Cost Centre: " + n.name());
+            txtCcName.setText(n.name());
+            txtCcCategory.setText(n.category());
+            cmbCcParent.setValue(n.parentId() == null ? null : cachedCostCentres.stream()
+                    .filter(cc -> cc.id() == n.parentId()).findFirst().orElse(null));
+            btnDeleteCc.setDisable(false);
+        });
+    }
+
+    private void configureTdsSection() {
+        cmbTdsDeducteeType.setItems(FXCollections.observableArrayList("Company", "Individual/HUF"));
+        cmbTdsDeducteeType.setValue("Company");
+        cmbDefaultTdsSection.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(TdsSection s) { return s == null ? "None" : s.displayLabel(); }
+            @Override public TdsSection fromString(String str) { return null; }
+        });
+        TooltipHelper.bindDynamicValue(cmbDefaultTdsSection, "Default TDS Nature of Payment Section");
+    }
+
+    private void reloadCostCentresAndTds() {
+        context.createCostCentreService().ifPresent(ccService -> {
+            cachedCostCentres = ccService.listActiveCostCentres();
+            tblCostCentres.setItems(FXCollections.observableArrayList(cachedCostCentres));
+            cmbCcParent.setItems(FXCollections.observableArrayList(cachedCostCentres));
+        });
+        context.createTdsRepository().ifPresent(tdsRepo -> {
+            var sections = tdsRepo.listActiveSections();
+            cmbDefaultTdsSection.setItems(FXCollections.observableArrayList(sections));
+        });
+    }
+
+    @FXML
+    private void onNewCostCentre() {
+        editingCostCentre = null;
+        lblCcFormTitle.setText("Create Cost Centre");
+        txtCcName.clear();
+        cmbCcParent.setValue(null);
+        txtCcCategory.setText("Primary Cost Category");
+        btnDeleteCc.setDisable(true);
+    }
+
+    @FXML
+    private void onSaveCostCentre() {
+        context.createCostCentreService().ifPresent(ccService -> {
+            try {
+                CostCentre parent = cmbCcParent.getValue();
+                if (editingCostCentre == null) {
+                    ccService.createCostCentre(txtCcName.getText(),
+                            parent != null ? parent.id() : null, txtCcCategory.getText());
+                    setStatus("Created Cost Centre '" + txtCcName.getText().trim() + "'.", false);
+                } else {
+                    ccService.updateCostCentre(editingCostCentre.id(), txtCcName.getText(),
+                            parent != null ? parent.id() : null, txtCcCategory.getText());
+                    setStatus("Updated Cost Centre.", false);
+                }
+                reloadCostCentresAndTds();
+                onNewCostCentre();
+            } catch (Exception ex) {
+                setStatus(ex.getMessage(), true);
+            }
+        });
+    }
+
+    @FXML
+    private void onDeleteCostCentre() {
+        if (editingCostCentre == null) return;
+        context.createCostCentreService().ifPresent(ccService -> {
+            try {
+                ccService.deleteCostCentre(editingCostCentre.id());
+                reloadCostCentresAndTds();
+                onNewCostCentre();
+                setStatus("Deleted Cost Centre.", false);
+            } catch (Exception ex) {
+                setStatus(ex.getMessage(), true);
+            }
         });
     }
 
@@ -498,11 +625,37 @@ public class AccountsMasterController implements ViewLifecycle {
     }
 
     private void adaptSectionsForGroup(AccountGroup group) {
+        CompanyFeatures f = activeFeatures();
         LedgerFormCategory category = OpeningBalanceReconciler.resolveFormCategory(group, groupsById);
         setVisibleManaged(secPartyDetails, category == LedgerFormCategory.PARTY);
         setVisibleManaged(secBankDetails, category == LedgerFormCategory.BANK);
         setVisibleManaged(secTaxDetails, category == LedgerFormCategory.TAX);
         setVisibleManaged(secRevenueExpenseDetails, category == LedgerFormCategory.REVENUE_EXPENSE);
+        boolean showTds = f.enableTds() && (category == LedgerFormCategory.PARTY || category == LedgerFormCategory.REVENUE_EXPENSE);
+        setVisibleManaged(secTdsDetails, showTds);
+        txtGstin.setDisable(!f.enableGst());
+        cmbGstRegType.setDisable(!f.enableGst());
+        chkGstApplicable.setDisable(!f.enableGst());
+        chkBillByBill.setDisable(!f.enableBillByBill());
+        chkCostCentres.setDisable(!f.enableCostCentres());
+    }
+
+    private CompanyFeatures activeFeatures() {
+        return context != null
+                ? context.getActiveSession().map(s -> CompanyFeatures.fromProfile(s.getProfile())).orElse(CompanyFeatures.defaults())
+                : CompanyFeatures.defaults();
+    }
+
+    private void applyFeatureVisibility() {
+        CompanyFeatures f = activeFeatures();
+        setVisibleManaged(tglCostCentresView, f.enableCostCentres());
+        if (!f.enableCostCentres() && tglCostCentresView.isSelected()) {
+            tglLedgersView.setSelected(true);
+        }
+        AccountGroup currentGroup = cmbGroup.getValue();
+        if (currentGroup != null) {
+            adaptSectionsForGroup(currentGroup);
+        }
     }
 
     private void updatePnlOpeningWarning() {
@@ -524,6 +677,8 @@ public class AccountsMasterController implements ViewLifecycle {
     @Override
     public void onShow() {
         onRefresh();
+        reloadCostCentresAndTds();
+        applyFeatureVisibility();
         activateScreenShortcuts();
     }
 
@@ -875,6 +1030,17 @@ public class AccountsMasterController implements ViewLifecycle {
             txtGstRate.setText(MoneyUtils.scaleDisplay(selected.taxRate()).toPlainString());
             chkCostCentres.setSelected(selected.costCentresEnabled());
 
+            chkTdsDeductible.setSelected(selected.tdsDeductible());
+            cmbTdsDeducteeType.setValue(selected.tdsDeducteeType() != null ? selected.tdsDeducteeType() : "Company");
+            if (selected.defaultTdsSectionId() != null) {
+                cmbDefaultTdsSection.getItems().stream()
+                        .filter(s -> s.id() == selected.defaultTdsSectionId())
+                        .findFirst()
+                        .ifPresent(cmbDefaultTdsSection::setValue);
+            } else {
+                cmbDefaultTdsSection.setValue(null);
+            }
+
             updatePnlOpeningWarning();
             handleGstinTyping(selected.gstin());
         } finally {
@@ -1066,7 +1232,10 @@ public class AccountsMasterController implements ViewLifecycle {
                     effectiveTaxRate,
                     chkGstApplicable.isSelected(),
                     txtHsnSac.getText(),
-                    chkCostCentres.isSelected()
+                    chkCostCentres.isSelected(),
+                    chkTdsDeductible.isSelected(),
+                    cmbTdsDeducteeType.getValue(),
+                    cmbDefaultTdsSection.getValue() != null ? cmbDefaultTdsSection.getValue().id() : null
             );
 
             AccountMasterService service = serviceOpt.get();

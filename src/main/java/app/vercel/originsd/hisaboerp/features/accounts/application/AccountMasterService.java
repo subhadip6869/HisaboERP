@@ -60,8 +60,24 @@ public final class AccountMasterService {
             BigDecimal taxRate,
             boolean gstApplicable,
             String hsnSac,
-            boolean costCentresEnabled
+            boolean costCentresEnabled,
+            boolean tdsDeductible,
+            String tdsDeducteeType,
+            Long defaultTdsSectionId
     ) {
+        public LedgerSaveRequest(
+                String name, String alias, long groupId, BigDecimal openingBalance, DrCr openingType,
+                GstRegistrationType registrationType, String gstin, String pan, String stateCode,
+                String stateName, String address, String phone, String email, boolean billWiseEnabled,
+                int creditDays, BigDecimal creditLimit, String bankAccountHolder, String bankAccountNo,
+                String ifscCode, String bankName, String bankBranch, String taxType, String taxHead,
+                BigDecimal taxRate, boolean gstApplicable, String hsnSac, boolean costCentresEnabled
+        ) {
+            this(name, alias, groupId, openingBalance, openingType, registrationType, gstin, pan,
+                    stateCode, stateName, address, phone, email, billWiseEnabled, creditDays, creditLimit,
+                    bankAccountHolder, bankAccountNo, ifscCode, bankName, bankBranch, taxType, taxHead,
+                    taxRate, gstApplicable, hsnSac, costCentresEnabled, false, "Company", null);
+        }
     }
 
     private final AccountGroupRepository groupRepository;
@@ -312,7 +328,10 @@ public final class AccountMasterService {
                     trimOrNull(req.taxHead()),
                     MoneyUtils.scaleInternal(req.taxRate()),
                     req.gstApplicable(),
-                    trimOrNull(req.hsnSac())
+                    trimOrNull(req.hsnSac()),
+                    req.tdsDeductible(),
+                    trimOrNull(req.tdsDeducteeType()),
+                    req.defaultTdsSectionId()
             );
             Ledger created = ledgerCommandRepository.create(toCreate);
             auditLogService.record(
@@ -438,7 +457,10 @@ public final class AccountMasterService {
                     trimOrNull(req.taxHead()),
                     MoneyUtils.scaleInternal(req.taxRate()),
                     req.gstApplicable(),
-                    trimOrNull(req.hsnSac())
+                    trimOrNull(req.hsnSac()),
+                    req.tdsDeductible(),
+                    trimOrNull(req.tdsDeducteeType()),
+                    req.defaultTdsSectionId()
             );
             ledgerCommandRepository.update(updated);
 

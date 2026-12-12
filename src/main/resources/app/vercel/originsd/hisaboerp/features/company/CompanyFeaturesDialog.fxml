@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox fx:id="rootPane" xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="app.vercel.originsd.hisaboerp.features.company.presentation.CompanyFeaturesController"
+      spacing="12">
+    <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+
+    <HBox alignment="CENTER_LEFT" spacing="10">
+        <VBox spacing="2" HBox.hgrow="ALWAYS">
+            <Label fx:id="lblTitle" text="Company Features (F11)" style="-fx-font-weight: bold; -fx-font-size: 15px;"/>
+            <Label text="Enable or configure Accounting, Inventory, and Statutory modules for the active company. Changes apply live."
+                   styleClass="secondary-text"/>
+        </VBox>
+    </HBox>
+
+    <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS" styleClass="coa-scroll-clean">
+        <GridPane hgap="14" vgap="14">
+            <columnConstraints>
+                <ColumnConstraints percentWidth="33.3"/>
+                <ColumnConstraints percentWidth="33.3"/>
+                <ColumnConstraints percentWidth="33.4"/>
+            </columnConstraints>
+
+            <!-- A. ACCOUNTING FEATURES -->
+            <VBox GridPane.columnIndex="0" styleClass="coa-section-box" spacing="10">
+                <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
+                <Label text="A. Accounting Features" styleClass="section-subtitle"/>
+                <Separator/>
+                <CheckBox fx:id="chkBillByBill" text="Enable Bill-by-Bill Tracking" wrapText="true"/>
+                <Label text="Receivables/Payables settlement &amp; Ageing reports" styleClass="secondary-text"
+                       wrapText="true" style="-fx-font-size: 11px; -fx-padding: 0 0 4 22;"/>
+
+                <CheckBox fx:id="chkCostCentres" text="Enable Cost Centres" wrapText="true"/>
+                <Label text="Department/Project-wise income &amp; expense allocation" styleClass="secondary-text"
+                       wrapText="true" style="-fx-font-size: 11px; -fx-padding: 0 0 4 22;"/>
+
+                <CheckBox fx:id="chkCreditLimit" text="Enable Credit Limit Checks" wrapText="true"/>
+                <Label text="Warn/block Sales Invoices when Party exceeds limit" styleClass="secondary-text"
+                       wrapText="true" style="-fx-font-size: 11px; -fx-padding: 0 0 4 22;"/>
+
+                <CheckBox fx:id="chkBankingBrs" text="Enable Banking &amp; BRS Module" wrapText="true"/>
+                <Label text="Bank Reconciliation &amp; Cheque/UTR tracking" styleClass="secondary-text"
+                       wrapText="true" style="-fx-font-size: 11px; -fx-padding: 0 0 0 22;"/>
+            </VBox>
+
+            <!-- B. INVENTORY FEATURES -->
+            <VBox GridPane.columnIndex="1" styleClass="coa-section-box" spacing="8">
+                <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
+                <Label text="B. Inventory Features" styleClass="section-subtitle"/>
+                <Separator/>
+                <CheckBox fx:id="chkEnableInventory" text="Enable Inventory &amp; Stock Management" wrapText="true"
+                          style="-fx-font-weight: bold;"/>
+
+                <VBox fx:id="boxInventorySubOptions" spacing="8" style="-fx-padding: 4 0 0 18;">
+                    <CheckBox fx:id="chkIntegrateAccounts" text="Integrate Accounts with Inventory" wrapText="true"/>
+                    <CheckBox fx:id="chkMultipleGodowns" text="Enable Multiple Godowns / Warehouses" wrapText="true"/>
+                    <CheckBox fx:id="chkAlternateUnits" text="Enable Alternate Units" wrapText="true"/>
+                    <CheckBox fx:id="chkSeparateDiscount" text="Enable Separate Discount Column on Invoices" wrapText="true"/>
+                    <CheckBox fx:id="chkBlockNegativeStock" text="Block Negative Stock on Sales" wrapText="true"/>
+                </VBox>
+            </VBox>
+
+            <!-- C. STATUTORY & TAXATION FEATURES -->
+            <VBox GridPane.columnIndex="2" styleClass="coa-section-box" spacing="10">
+                <padding><Insets top="12" right="12" bottom="12" left="12"/></padding>
+                <Label text="C. Statutory &amp; Taxation" styleClass="section-subtitle"/>
+                <Separator/>
+
+                <CheckBox fx:id="chkEnableGst" text="Enable GST (CGST / SGST / IGST &amp; GSTR-1/3B)" wrapText="true"
+                          style="-fx-font-weight: bold;"/>
+                <VBox fx:id="boxGstConfig" spacing="6" style="-fx-padding: 2 0 4 16;">
+                    <Label text="Company GSTIN" style="-fx-font-size: 11px;"/>
+                    <TextField fx:id="txtGstin" promptText="15-char GSTIN (e.g. 19ABCDE1234F1Z5)"/>
+                    <HBox spacing="6">
+                        <VBox spacing="2" HBox.hgrow="ALWAYS">
+                            <Label text="Registration Type" style="-fx-font-size: 11px;"/>
+                            <ComboBox fx:id="cmbGstRegType" maxWidth="Infinity"/>
+                        </VBox>
+                        <VBox spacing="2" HBox.hgrow="ALWAYS">
+                            <Label text="Periodicity" style="-fx-font-size: 11px;"/>
+                            <ComboBox fx:id="cmbGstPeriodicity" maxWidth="Infinity"/>
+                        </VBox>
+                    </HBox>
+                    <HBox spacing="6">
+                        <VBox spacing="2" prefWidth="70">
+                            <Label text="State Code" style="-fx-font-size: 11px;"/>
+                            <TextField fx:id="txtStateCode" promptText="19"/>
+                        </VBox>
+                        <VBox spacing="2" HBox.hgrow="ALWAYS">
+                            <Label text="State Name" style="-fx-font-size: 11px;"/>
+                            <TextField fx:id="txtStateName" promptText="West Bengal"/>
+                        </VBox>
+                    </HBox>
+                </VBox>
+
+                <Separator/>
+
+                <CheckBox fx:id="chkEnableTds" text="Enable TDS (Tax Deducted at Source)" wrapText="true"
+                          style="-fx-font-weight: bold;"/>
+                <VBox fx:id="boxTdsConfig" spacing="6" style="-fx-padding: 2 0 0 16;">
+                    <Label text="Company TAN" style="-fx-font-size: 11px;"/>
+                    <TextField fx:id="txtTdsTan" promptText="10-char TAN (e.g. DELM12345E)"/>
+                    <Label text="Deductor Type" style="-fx-font-size: 11px;"/>
+                    <ComboBox fx:id="cmbTdsDeductorType" maxWidth="Infinity"/>
+                </VBox>
+            </VBox>
+        </GridPane>
+    </ScrollPane>
+
+    <HBox alignment="CENTER_LEFT" spacing="10">
+        <Label fx:id="lblError" styleClass="negative-text" HBox.hgrow="ALWAYS" maxWidth="Infinity" wrapText="true"/>
+        <Button fx:id="btnCancel" text="Cancel (Esc)" styleClass="top-icon-btn" minWidth="-Infinity" onAction="#onCancel"/>
+        <Button fx:id="btnSave" text="Save Features (Ctrl+A)" styleClass="brand-primary-btn" minWidth="-Infinity" onAction="#onSave"/>
+    </HBox>
+</VBox>

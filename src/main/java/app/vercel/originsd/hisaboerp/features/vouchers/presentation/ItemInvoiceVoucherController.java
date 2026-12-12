@@ -12,6 +12,7 @@ import app.vercel.originsd.hisaboerp.core.accounting.SignedAmount;
 import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyFeatures;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.Godown;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItem;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.UnitConversionService;
@@ -226,11 +227,21 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
         resetForm();
     }
 
+    private CompanyFeatures activeFeatures() {
+        return shell != null && shell.appContext() != null
+                ? shell.appContext().getActiveSession()
+                .map(s -> CompanyFeatures.fromProfile(s.getProfile()))
+                .orElse(CompanyFeatures.defaults())
+                : CompanyFeatures.defaults();
+    }
+
     @Override
     public void applyF12Config(VoucherF12Config config) {
-        boolean showGodown = config.showGodownColumn();
-        boolean showDisc = config.showDiscountColumn();
+        CompanyFeatures f = activeFeatures();
+        boolean showGodown = config.showGodownColumn() && f.enableMultipleGodowns();
+        boolean showDisc = config.showDiscountColumn() && f.enableSeparateDiscountCol();
         boolean showDispatch = config.showBuyerDispatchDetails() && shell.strategy().voucherType() == VoucherParentType.SALES;
+        boolean gstOn = f.enableGst();
 
         colHdrGodown.setVisible(showGodown);
         colHdrGodown.setManaged(showGodown);
@@ -239,11 +250,23 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
         dispatchBar.setVisible(showDispatch);
         dispatchBar.setManaged(showDispatch);
 
+        txtPosStateCode.setDisable(!gstOn);
+        lblSupplyType.setVisible(gstOn);
+        lblSupplyType.setManaged(gstOn);
+        cmbCgstLedger.setDisable(!gstOn);
+        cmbSgstLedger.setDisable(!gstOn);
+        cmbIgstLedger.setDisable(!gstOn);
+
         for (ItemRowSlot row : itemSlots) {
             row.cmbGodown.setVisible(showGodown);
             row.cmbGodown.setManaged(showGodown);
             row.txtDiscount.setVisible(showDisc);
             row.txtDiscount.setManaged(showDisc);
+            row.txtHsn.setDisable(!gstOn);
+            row.txtGstRate.setDisable(!gstOn);
+            if (!gstOn) {
+                row.txtGstRate.setText("0");
+            }
         }
         recalculateAll();
     }
@@ -413,6 +436,38 @@ public class ItemInvoiceVoucherController implements VoucherFormController {
 
         InvoiceTaxSummary summary = GstTaxCalculator.calculateInvoiceSummary(
                 compiledLines, parseDecimal(txtRoundOff.getText()), companyStateCode, txtPosStateCode.getText());
+
+        CompanyFeatures f = activeFeatures();
+        if (f.enableCreditLimitChecks() && type == VoucherParentType.SALES && MoneyUtils.isPositive(party.creditLimit())) {
+            SignedAmount base = VoucherBalancePreviewHelper.computeProjection(
+                    shell, baseBalanceCache, party, List.of()).baseBalance();
+            SignedAmount projected = base.add(SignedAmount.of(summary.grandTotal(), DrCr.DR));
+            if (projected.isDebit() && projected.magnitude().compareTo(party.creditLimit()) > 0) {
+                BigDecimal over = MoneyUtils.subtract(projected.magnitude(), party.creditLimit());
+                throw new AccountingValidationException(
+                        "Credit Limit exceeded for '" + party.name() + "' by ₹ "
+                                + IndianCurrencyFormatter.format(over)
+                                + " (Limit: ₹ " + IndianCurrencyFormatter.format(party.creditLimit()) + ").");
+            }
+        }
+        if (f.blockNegativeStock() && (type == VoucherParentType.SALES || type == VoucherParentType.DEBIT_NOTE)) {
+            for (VoucherItemLine line : compiledLines) {
+                if (line.lineKind() == LineKind.ITEM && line.stockItemId() != null) {
+                    StockItem si = stockItems.stream().filter(s -> s.id() == line.stockItemId()).findFirst().orElse(null);
+                    if (si != null && !si.isService()) {
+                        BigDecimal avail = VoucherBalancePreviewHelper.getBaseAvailableStock(
+                                shell, baseStockCache, si, line.godownId());
+                        BigDecimal req = MoneyUtils.isPositive(line.baseQty()) ? line.baseQty() : line.quantity();
+                        if (avail.compareTo(req) < 0) {
+                            throw new AccountingValidationException(
+                                    "Negative Stock blocked for '" + si.name() + "': Available "
+                                            + UnitConversionService.formatDualUnitQty(avail, si)
+                                            + ", Required " + UnitConversionService.formatDualUnitQty(req, si) + ".");
+                        }
+                    }
+                }
+            }
+        }
 
         List<VoucherEntry> entries = InvoicePostingHelper.compileInvoiceEntries(
                 type, party, acctLedger, compiledLines, summary,

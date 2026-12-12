@@ -1,6 +1,7 @@
 package app.vercel.originsd.hisaboerp.features.reports.presentation;
 
 import app.vercel.originsd.hisaboerp.app.ApplicationContext;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyFeatures;
 import app.vercel.originsd.hisaboerp.core.accounting.FinancialYear;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
@@ -33,6 +34,7 @@ import javafx.util.StringConverter;
 
 import java.io.File;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -73,8 +75,7 @@ public class ReportsController implements ViewLifecycle {
         this.context = context;
         this.selectedStockItemId = initialType == ReportType.ITEM_STOCK_LEDGER ? initialLedgerId : null;
 
-        cmbReportType.setItems(FXCollections.observableArrayList(ReportType.values()));
-        cmbReportType.setValue(initialType != null ? initialType : ReportType.TRIAL_BALANCE);
+        refreshAvailableReportTypes(initialType != null ? initialType : ReportType.TRIAL_BALANCE);
         cmbReportType.valueProperty().addListener((obs, o, n) -> {
             updateReportChrome(n);
             onGenerate();
@@ -120,15 +121,32 @@ public class ReportsController implements ViewLifecycle {
 
     @Override
     public void onShow() {
+        refreshAvailableReportTypes(cmbReportType.getValue());
         Long currentLedgerId = cmbLedger.getValue() != null ? cmbLedger.getValue().id() : null;
         refreshLedgerOptions(currentLedgerId);
-        TableTooltipSupport.enableCellTooltips(tblReport);
-        TooltipHelper.bindDynamicValue(cmbReportType, "Select Financial or Statutory Report");
-        TooltipHelper.bindDynamicValue(cmbLedger, "Select Ledger for Ledger Statement");
-        TooltipHelper.bindDynamicText(lblSummary);
-        TooltipHelper.bindDynamicText(lblTotalDr);
-        TooltipHelper.bindDynamicText(lblTotalCr);
         onGenerate();
+    }
+
+    private void refreshAvailableReportTypes(ReportType preferred) {
+        CompanyFeatures f = context.getActiveSession()
+                .map(s -> CompanyFeatures.fromProfile(s.getProfile()))
+                .orElse(CompanyFeatures.defaults());
+        List<ReportType> allowed = java.util.Arrays.stream(ReportType.values())
+                .filter(t -> switch (t) {
+                    case STOCK_SUMMARY, ITEM_STOCK_LEDGER -> f.enableInventory();
+                    case COST_CENTRE_SUMMARY -> f.enableCostCentres();
+                    case BILLS_RECEIVABLE_AGEING, BILLS_PAYABLE_AGEING -> f.enableBillByBill();
+                    case GSTR_1, GSTR1_HSN_SUMMARY, GSTR_3B -> f.enableGst();
+                    case TDS_PAYABLE_SUMMARY -> f.enableTds();
+                    default -> true;
+                })
+                .toList();
+        cmbReportType.setItems(FXCollections.observableArrayList(allowed));
+        if (preferred != null && allowed.contains(preferred)) {
+            cmbReportType.setValue(preferred);
+        } else if (!allowed.isEmpty()) {
+            cmbReportType.setValue(allowed.getFirst());
+        }
     }
 
     private void refreshLedgerOptions(Long preferredLedgerId) {
@@ -202,6 +220,24 @@ public class ReportsController implements ViewLifecycle {
                 colCategory.setText("Qty | IGST / CGST / SGST / Cess");
                 colDebit.setText("Taxable Value (₹)");
                 colCredit.setText("Total Value (₹)");
+            }
+            case COST_CENTRE_SUMMARY -> {
+                colParticulars.setText("Cost Centre");
+                colCategory.setText("Category & Net Surplus/Deficit");
+                colDebit.setText("Expense / Dr (₹)");
+                colCredit.setText("Income / Cr (₹)");
+            }
+            case BILLS_RECEIVABLE_AGEING, BILLS_PAYABLE_AGEING -> {
+                colParticulars.setText("Party — Bill Ref");
+                colCategory.setText("Bill Date & Ageing Bucket");
+                colDebit.setText("Receivable (₹)");
+                colCredit.setText("Payable (₹)");
+            }
+            case TDS_PAYABLE_SUMMARY -> {
+                colParticulars.setText("Deductee & Voucher");
+                colCategory.setText("Section, Rate, PAN & Status");
+                colDebit.setText("Gross Amount (₹)");
+                colCredit.setText("TDS Deducted (₹)");
             }
             case GSTR_1, GSTR_3B -> {
                 colParticulars.setText("Invoice Date & No.");

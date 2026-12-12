@@ -53,6 +53,8 @@
                                   styleClass="coa-seg-btn" focusTraversable="false"/>
                     <ToggleButton fx:id="tglTreeView" text="Hierarchy Tree" toggleGroup="$coaModeToggleGroup"
                                   styleClass="coa-seg-btn" focusTraversable="false"/>
+                    <ToggleButton fx:id="tglCostCentresView" text="Cost Centres" toggleGroup="$coaModeToggleGroup"
+                                  styleClass="coa-seg-btn" focusTraversable="false" visible="false" managed="false"/>
                 </HBox>
                 <Region HBox.hgrow="ALWAYS"/>
                 <Button text="Refresh" styleClass="top-icon-btn" onAction="#onRefresh" focusTraversable="false"/>
@@ -150,6 +152,46 @@
                                              prefWidth="150" minWidth="110"/>
                         </columns>
                     </TreeTableView>
+                </VBox>
+
+                <!-- VIEW 4: Cost Centres View (Visible when Cost Centres feature is ON) -->
+                <VBox fx:id="costCentresPane" spacing="8" visible="false" managed="false">
+                    <TableView fx:id="tblCostCentres" minHeight="200" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colCcName" text="Cost Centre Name" prefWidth="200"/>
+                            <TableColumn fx:id="colCcParent" text="Parent Cost Centre" prefWidth="170"/>
+                            <TableColumn fx:id="colCcCategory" text="Category" prefWidth="170"/>
+                        </columns>
+                    </TableView>
+                    <VBox spacing="8" styleClass="coa-section-box">
+                        <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+                        <Label fx:id="lblCcFormTitle" text="Create Cost Centre" styleClass="section-subtitle"/>
+                        <GridPane hgap="10" vgap="8">
+                            <columnConstraints>
+                                <ColumnConstraints percentWidth="35"/>
+                                <ColumnConstraints percentWidth="35"/>
+                                <ColumnConstraints percentWidth="30"/>
+                            </columnConstraints>
+                            <VBox spacing="3" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                                <Label text="Name *" style="-fx-font-size: 11px;"/>
+                                <TextField fx:id="txtCcName" promptText="e.g., Sales Dept, Project Alpha"/>
+                            </VBox>
+                            <VBox spacing="3" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                                <Label text="Parent Cost Centre" style="-fx-font-size: 11px;"/>
+                                <ComboBox fx:id="cmbCcParent" maxWidth="Infinity"/>
+                            </VBox>
+                            <VBox spacing="3" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                                <Label text="Category" style="-fx-font-size: 11px;"/>
+                                <TextField fx:id="txtCcCategory" text="Primary Cost Category"/>
+                            </VBox>
+                        </GridPane>
+                        <HBox spacing="8" alignment="CENTER_RIGHT">
+                            <Button text="New" styleClass="top-icon-btn" onAction="#onNewCostCentre" focusTraversable="false"/>
+                            <Button fx:id="btnDeleteCc" text="Delete" styleClass="top-icon-btn" onAction="#onDeleteCostCentre"
+                                    disable="true" focusTraversable="false"/>
+                            <Button text="Save Cost Centre" styleClass="top-icon-btn" onAction="#onSaveCostCentre" focusTraversable="false"/>
+                        </HBox>
+                    </VBox>
                 </VBox>
             </StackPane>
 
@@ -354,6 +396,30 @@
                             <Label text="Cost Centres" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
                             <CheckBox fx:id="chkCostCentres" text="Enable Cost Centres"
                                       GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                        </GridPane>
+                    </VBox>
+
+                    <!-- Conditional Section 5: TDS Configuration (When TDS feature is ON) -->
+                    <VBox fx:id="secTdsDetails" styleClass="coa-section-box" spacing="8"
+                          visible="false" managed="false">
+                        <Label text="TDS (Tax Deducted at Source)" style="-fx-font-weight: bold; -fx-font-size: 12.5px;"/>
+                        <GridPane hgap="8" vgap="7">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="110" prefWidth="120"/>
+                                <ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
+
+                            <Label text="TDS Deductible" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+                            <CheckBox fx:id="chkTdsDeductible" text="Is TDS Deductible"
+                                      GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+
+                            <Label text="Deductee Type" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+                            <ComboBox fx:id="cmbTdsDeducteeType" maxWidth="Infinity"
+                                      GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+
+                            <Label text="Default TDS Section" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+                            <ComboBox fx:id="cmbDefaultTdsSection" maxWidth="Infinity"
+                                      GridPane.rowIndex="2" GridPane.columnIndex="1"/>
                         </GridPane>
                     </VBox>
                 </VBox>

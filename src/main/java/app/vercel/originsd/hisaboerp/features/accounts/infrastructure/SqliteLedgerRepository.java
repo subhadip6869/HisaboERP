@@ -15,6 +15,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +40,8 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                    l.state_name, l.address, l.phone, l.email,
                    l.bank_account_holder, l.bank_branch,
                    l.tax_type, l.tax_head, l.tax_rate,
-                   l.gst_applicable, l.hsn_sac
+                   l.gst_applicable, l.hsn_sac,
+                   l.tds_deductible, l.tds_deductee_type, l.default_tds_section_id
              FROM ledgers l
             JOIN account_groups g ON g.id = l.group_id
             """;
@@ -214,8 +216,9 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                                      ifsc_code, bank_name, is_system_default, is_active,
                                      bill_wise_enabled, cost_centres_enabled,
                                      state_name, address, phone, email, bank_account_holder, bank_branch,
-                                     tax_type, tax_head, tax_rate, gst_applicable, hsn_sac)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                     tax_type, tax_head, tax_rate, gst_applicable, hsn_sac,
+                                     tds_deductible, tds_deductee_type, default_tds_section_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         return transactionManager.executeInTransaction(conn -> {
             try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -249,6 +252,13 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                 ps.setString(28, MoneyUtils.toDbString(ledger.taxRate()));
                 ps.setInt(29, ledger.gstApplicable() ? 1 : 0);
                 ps.setString(30, ledger.hsnSac());
+                ps.setInt(31, ledger.tdsDeductible() ? 1 : 0);
+                ps.setString(32, ledger.tdsDeducteeType() == null ? "Company" : ledger.tdsDeducteeType());
+                if (ledger.defaultTdsSectionId() != null) {
+                    ps.setLong(33, ledger.defaultTdsSectionId());
+                } else {
+                    ps.setNull(33, Types.INTEGER);
+                }
                 ps.executeUpdate();
                 try (ResultSet keys = ps.getGeneratedKeys()) {
                     keys.next();
@@ -273,6 +283,7 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                        bank_account_holder = ?, bank_branch = ?,
                        tax_type = ?, tax_head = ?, tax_rate = ?,
                        gst_applicable = ?, hsn_sac = ?,
+                       tds_deductible = ?, tds_deductee_type = ?, default_tds_section_id = ?,
                        updated_at = datetime('now')
                 WHERE id = ?
                 """;
@@ -307,7 +318,14 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                 ps.setString(27, MoneyUtils.toDbString(ledger.taxRate()));
                 ps.setInt(28, ledger.gstApplicable() ? 1 : 0);
                 ps.setString(29, ledger.hsnSac());
-                ps.setLong(30, ledger.id());
+                ps.setInt(30, ledger.tdsDeductible() ? 1 : 0);
+                ps.setString(31, ledger.tdsDeducteeType() == null ? "Company" : ledger.tdsDeducteeType());
+                if (ledger.defaultTdsSectionId() != null) {
+                    ps.setLong(32, ledger.defaultTdsSectionId());
+                } else {
+                    ps.setNull(32, Types.INTEGER);
+                }
+                ps.setLong(33, ledger.id());
                 ps.executeUpdate();
             }
         });
@@ -410,7 +428,10 @@ public final class SqliteLedgerRepository implements LedgerQueryRepository, Ledg
                 rs.getString("tax_head"),
                 MoneyUtils.of(rs.getString("tax_rate")),
                 rs.getInt("gst_applicable") == 1,
-                rs.getString("hsn_sac")
+                rs.getString("hsn_sac"),
+                rs.getInt("tds_deductible") == 1,
+                rs.getString("tds_deductee_type"),
+                rs.getObject("default_tds_section_id") == null ? null : rs.getLong("default_tds_section_id")
         );
     }
 }

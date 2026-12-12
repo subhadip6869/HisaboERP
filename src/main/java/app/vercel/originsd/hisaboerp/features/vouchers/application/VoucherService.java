@@ -116,7 +116,9 @@ public final class VoucherService {
                     prepared.dispatchDetails(),
                     prepared.itemLines(),
                     resolvedBills,
-                    prepared.bankAllocations()
+                    prepared.bankAllocations(),
+                    prepared.costCentreAllocations(),
+                    prepared.tdsEntries()
             );
 
             Voucher saved = commandRepository.insert(conn, toInsert);
@@ -247,7 +249,9 @@ public final class VoucherService {
                 enrichedDraft.dispatchDetails(),
                 enrichedDraft.itemLines(),
                 enrichedDraft.billAllocations(),
-                enrichedDraft.bankAllocations()
+                enrichedDraft.bankAllocations(),
+                enrichedDraft.costCentreAllocations(),
+                enrichedDraft.tdsEntries()
         );
         strategyRegistry.getStrategy(existing.voucherTypeCode()).validate(toValidate);
         BigDecimal newTotalAmount = computeTotalAmount(toValidate);
@@ -279,7 +283,9 @@ public final class VoucherService {
                 toValidate.dispatchDetails(),
                 toValidate.itemLines(),
                 resolvedBills,
-                toValidate.bankAllocations()
+                toValidate.bankAllocations(),
+                toValidate.costCentreAllocations(),
+                toValidate.tdsEntries()
         );
 
         return transactionManager.executeInTransaction(conn -> {
@@ -358,7 +364,8 @@ public final class VoucherService {
                 draft.entries(), mapped, draft.entryMode(),
                 draft.originalInvoiceNo(), draft.originalInvoiceDate(), draft.noteReason(),
                 draft.statutoryAdjustmentReason(), draft.dispatchDetails(),
-                draft.itemLines(), draft.billAllocations(), draft.bankAllocations()
+                draft.itemLines(), draft.billAllocations(), draft.bankAllocations(),
+                draft.costCentreAllocations(), draft.tdsEntries()
         );
     }
 

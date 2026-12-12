@@ -55,7 +55,8 @@ public final class ProfitAndLossReportGenerator implements FinancialReportGenera
         BigDecimal totalExpenses = MoneyUtils.ZERO;
         BigDecimal totalIncomes = MoneyUtils.ZERO;
 
-        BigDecimal openingStock = stockItemRepository.computeTotalOpeningStockValue();
+        boolean integrateStock = shouldIntegrateInventory();
+        BigDecimal openingStock = integrateStock ? stockItemRepository.computeTotalOpeningStockValue() : MoneyUtils.ZERO;
         if (MoneyUtils.isPositive(openingStock)) {
             totalExpenses = MoneyUtils.add(totalExpenses, openingStock);
             rows.add(new ReportRow(
@@ -87,7 +88,7 @@ public final class ProfitAndLossReportGenerator implements FinancialReportGenera
             ));
         }
 
-        BigDecimal closingStock = stockItemRepository.computeTotalClosingStockValue(filter.toDate());
+        BigDecimal closingStock = integrateStock ? stockItemRepository.computeTotalClosingStockValue(filter.toDate()) : MoneyUtils.ZERO;
         if (MoneyUtils.isPositive(closingStock)) {
             totalIncomes = MoneyUtils.add(totalIncomes, closingStock);
             rows.add(new ReportRow(
@@ -148,8 +149,9 @@ public final class ProfitAndLossReportGenerator implements FinancialReportGenera
      * Computes exact Net Profit (positive) or Net Loss (negative) for the given period.
      */
     public BigDecimal computeNetProfit(ReportFilter filter) {
-        BigDecimal totalExpenses = stockItemRepository.computeTotalOpeningStockValue();
-        BigDecimal totalIncomes = stockItemRepository.computeTotalClosingStockValue(filter.toDate());
+        boolean integrateStock = shouldIntegrateInventory();
+        BigDecimal totalExpenses = integrateStock ? stockItemRepository.computeTotalOpeningStockValue() : MoneyUtils.ZERO;
+        BigDecimal totalIncomes = integrateStock ? stockItemRepository.computeTotalClosingStockValue(filter.toDate()) : MoneyUtils.ZERO;
         for (LedgerAgg agg : loadPeriodAggregates(filter)) {
             BigDecimal netSigned = MoneyUtils.subtract(agg.drSum(), agg.crSum());
             if (netSigned.signum() > 0) {
@@ -159,6 +161,21 @@ public final class ProfitAndLossReportGenerator implements FinancialReportGenera
             }
         }
         return MoneyUtils.subtract(totalIncomes, totalExpenses);
+    }
+
+    private boolean shouldIntegrateInventory() {
+        return transactionManager.executeReadOnly(conn -> {
+            String sql = "SELECT enable_inventory, integrate_accounts_with_inventory FROM company_profile WHERE id = 1";
+            try (PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt("enable_inventory") == 1 && rs.getInt("integrate_accounts_with_inventory") == 1;
+                }
+            } catch (Exception ignored) {
+                // Default to integrated if profile row not yet present
+            }
+            return true;
+        });
     }
 
     private List<LedgerAgg> loadPeriodAggregates(ReportFilter filter) {

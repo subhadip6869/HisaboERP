@@ -43,8 +43,54 @@ public record Ledger(
         String taxHead,
         BigDecimal taxRate,
         boolean gstApplicable,
-        String hsnSac
+        String hsnSac,
+        boolean tdsDeductible,
+        String tdsDeducteeType,
+        Long defaultTdsSectionId
 ) {
+    public Ledger(
+            long id,
+            String name,
+            String alias,
+            long groupId,
+            String groupName,
+            BigDecimal openingBalance,
+            DrCr openingBalanceType,
+            BigDecimal currentBalance,
+            DrCr currentBalanceType,
+            String gstin,
+            String stateCode,
+            String pan,
+            GstRegistrationType registrationType,
+            BigDecimal creditLimit,
+            int creditDays,
+            String bankAccountNo,
+            String ifscCode,
+            String bankName,
+            boolean systemDefault,
+            boolean active,
+            boolean billWiseEnabled,
+            boolean costCentresEnabled,
+            String stateName,
+            String address,
+            String phone,
+            String email,
+            String bankAccountHolder,
+            String bankBranch,
+            String taxType,
+            String taxHead,
+            BigDecimal taxRate,
+            boolean gstApplicable,
+            String hsnSac
+    ) {
+        this(id, name, alias, groupId, groupName,
+                openingBalance, openingBalanceType, currentBalance, currentBalanceType,
+                gstin, stateCode, pan, registrationType, creditLimit, creditDays,
+                bankAccountNo, ifscCode, bankName, systemDefault, active,
+                billWiseEnabled, costCentresEnabled, stateName, address, phone, email,
+                bankAccountHolder, bankBranch, taxType, taxHead, taxRate, gstApplicable, hsnSac,
+                false, "Company", null);
+    }
     public Ledger(
             long id,
             String name,
@@ -106,7 +152,8 @@ public record Ledger(
                 gstin, stateCode, pan, registrationType, creditLimit, creditDays,
                 bankAccountNo, ifscCode, bankName, systemDefault, active,
                 billWiseEnabled, costCentresEnabled,
-                null, null, null, null, null, null, null, null, MoneyUtils.ZERO, false, null
+                null, null, null, null, null, null, null, null, MoneyUtils.ZERO, false, null,
+                false, "Company", null
         );
     }
 

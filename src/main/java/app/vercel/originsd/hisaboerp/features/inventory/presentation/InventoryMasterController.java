@@ -1,6 +1,7 @@
 package app.vercel.originsd.hisaboerp.features.inventory.presentation;
 
 import app.vercel.originsd.hisaboerp.app.ApplicationContext;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyFeatures;
 import app.vercel.originsd.hisaboerp.core.accounting.FinancialYear;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
@@ -242,6 +243,27 @@ public class InventoryMasterController implements ViewLifecycle {
     @Override
     public void onShow() {
         reloadAllData();
+        applyFeatureVisibility();
+    }
+
+    private void applyFeatureVisibility() {
+        CompanyFeatures f = context.getActiveSession()
+                .map(s -> CompanyFeatures.fromProfile(s.getProfile()))
+                .orElse(CompanyFeatures.defaults());
+        setVisibleAndManaged(tbtnGodowns, f.enableMultipleGodowns());
+        if (!f.enableMultipleGodowns() && tbtnGodowns.isSelected()) {
+            tbtnStockItems.setSelected(true);
+            setVisibleAndManaged(paneStockItems, true);
+            setVisibleAndManaged(paneGodowns, false);
+        }
+        setVisibleAndManaged(boxAltUnitSelector, f.enableAlternateUnits() && rbGoods.isSelected());
+        if (!f.enableAlternateUnits()) {
+            cmbAlternateUnit.setValue(NO_ALTERNATE_UNIT);
+            setVisibleAndManaged(boxConversionRule, false);
+        }
+        cmbDefaultGodown.setDisable(!f.enableMultipleGodowns());
+        cmbTaxability.setDisable(!f.enableGst());
+        txtHsnSac.setDisable(!f.enableGst());
     }
 
     @Override

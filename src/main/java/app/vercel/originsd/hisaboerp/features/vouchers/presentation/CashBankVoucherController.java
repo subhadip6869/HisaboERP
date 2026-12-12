@@ -10,6 +10,7 @@ import app.vercel.originsd.hisaboerp.core.accounting.SignedAmount;
 import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyFeatures;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.BillAllocationService;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.SingleEntryToDoubleEntryMapper;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.SingleEntryToDoubleEntryMapper.SingleEntryDraft;
@@ -694,7 +695,16 @@ public class CashBankVoucherController implements VoucherFormController {
         }
     }
 
+    private CompanyFeatures activeFeatures() {
+        return shell != null && shell.appContext() != null
+                ? shell.appContext().getActiveSession().map(s -> CompanyFeatures.fromProfile(s.getProfile())).orElse(CompanyFeatures.defaults())
+                : CompanyFeatures.defaults();
+    }
+
     private void openBillDialogForRow(RowSlot row) {
+        if (!activeFeatures().enableBillByBill()) {
+            return;
+        }
         Ledger ledger = row.cmbLedger.getValue();
         BigDecimal amt = parseAmount(row.txtAmount);
         if (ledger == null || !MoneyUtils.isPositive(amt)) {
@@ -725,6 +735,9 @@ public class CashBankVoucherController implements VoucherFormController {
     }
 
     private void openBankDialogForRow(RowSlot row) {
+        if (!activeFeatures().enableBankingBrs()) {
+            return;
+        }
         Ledger ledger = row.cmbLedger.getValue();
         BigDecimal amt = parseAmount(row.txtAmount);
         if (ledger == null || !MoneyUtils.isPositive(amt)) return;

@@ -4,7 +4,9 @@ import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
+import app.vercel.originsd.hisaboerp.features.statutory.domain.VoucherTdsEntry;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.BankAllocation;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.CostCentreAllocation;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.BankTransactionType;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.BillAllocation;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.BillRefType;
@@ -188,7 +190,8 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
     }
 
     private void deleteChildRows(Connection conn, long voucherId) throws SQLException {
-        for (String table : List.of("bill_allocations", "bank_allocations", "voucher_item_lines",
+        for (String table : List.of("voucher_cost_centre_allocations", "voucher_tds_entries",
+                "bill_allocations", "bank_allocations", "voucher_item_lines",
                 "voucher_entries", "voucher_inventory_entries")) {
             try (PreparedStatement ps = conn.prepareStatement("DELETE FROM " + table + " WHERE voucher_id = ?")) {
                 ps.setLong(1, voucherId);
@@ -338,6 +341,52 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                 ps.setString(11, MoneyUtils.toDbString(bk.amount()));
                 ps.setString(12, bk.denominationJson());
                 ps.executeUpdate();
+            }
+        }
+
+        if (!voucher.costCentreAllocations().isEmpty()) {
+            String ccSql = """
+                    INSERT INTO voucher_cost_centre_allocations
+                        (voucher_id, voucher_entry_id, ledger_id, cost_centre_id, entry_type, amount)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(ccSql)) {
+                for (CostCentreAllocation a : voucher.costCentreAllocations()) {
+                    ps.setLong(1, voucherId);
+                    setNullableLong(ps, 2, a.voucherEntryId());
+                    ps.setLong(3, a.ledgerId());
+                    ps.setLong(4, a.costCentreId());
+                    ps.setString(5, a.entryType().name());
+                    ps.setString(6, MoneyUtils.toDbString(a.amount()));
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+        }
+
+        if (!voucher.tdsEntries().isEmpty()) {
+            String tdsSql = """
+                    INSERT INTO voucher_tds_entries
+                        (voucher_id, party_ledger_id, tds_ledger_id, tds_section_id, section_code,
+                         party_pan, gross_amount, applied_rate, tds_amount, pan_missing_206aa, challan_paid)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(tdsSql)) {
+                for (VoucherTdsEntry t : voucher.tdsEntries()) {
+                    ps.setLong(1, voucherId);
+                    ps.setLong(2, t.partyLedgerId());
+                    ps.setLong(3, t.tdsLedgerId());
+                    ps.setLong(4, t.tdsSectionId());
+                    ps.setString(5, t.sectionCode());
+                    ps.setString(6, t.partyPan());
+                    ps.setString(7, MoneyUtils.toDbString(t.grossAmount()));
+                    ps.setString(8, MoneyUtils.toDbString(t.appliedRate()));
+                    ps.setString(9, MoneyUtils.toDbString(t.tdsAmount()));
+                    ps.setInt(10, t.panMissing206aa() ? 1 : 0);
+                    ps.setInt(11, t.challanPaid() ? 1 : 0);
+                    ps.addBatch();
+                }
+                ps.executeBatch();
             }
         }
     }
@@ -609,8 +658,71 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                 rs.getString("dispatch_details"),
                 loadItemLines(conn, voucherId),
                 loadBillAllocations(conn, voucherId),
-                loadBankAllocations(conn, voucherId)
+                loadBankAllocations(conn, voucherId),
+                loadCostCentreAllocations(conn, voucherId),
+                loadTdsEntries(conn, voucherId)
         );
+    }
+
+    private List<CostCentreAllocation> loadCostCentreAllocations(Connection conn, long voucherId) throws SQLException {
+        List<CostCentreAllocation> list = new ArrayList<>();
+        String sql = """
+                SELECT a.id, a.voucher_id, a.voucher_entry_id, a.ledger_id, a.cost_centre_id,
+                       cc.name AS cost_centre_name, a.entry_type, a.amount
+                FROM voucher_cost_centre_allocations a
+                JOIN cost_centres cc ON cc.id = a.cost_centre_id
+                WHERE a.voucher_id = ?
+                ORDER BY a.id
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, voucherId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new CostCentreAllocation(
+                            rs.getLong("id"),
+                            rs.getLong("voucher_id"),
+                            getNullableLong(rs, "voucher_entry_id"),
+                            rs.getLong("ledger_id"),
+                            rs.getLong("cost_centre_id"),
+                            rs.getString("cost_centre_name"),
+                            DrCr.valueOf(rs.getString("entry_type")),
+                            MoneyUtils.of(rs.getString("amount"))
+                    ));
+                }
+            }
+        }
+        return list;
+    }
+
+    private List<VoucherTdsEntry> loadTdsEntries(Connection conn, long voucherId) throws SQLException {
+        List<VoucherTdsEntry> list = new ArrayList<>();
+        String sql = """
+                SELECT id, voucher_id, party_ledger_id, tds_ledger_id, tds_section_id, section_code,
+                       party_pan, gross_amount, applied_rate, tds_amount, pan_missing_206aa, challan_paid
+                FROM voucher_tds_entries WHERE voucher_id = ? ORDER BY id
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, voucherId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new VoucherTdsEntry(
+                            rs.getLong("id"),
+                            rs.getLong("voucher_id"),
+                            rs.getLong("party_ledger_id"),
+                            rs.getLong("tds_ledger_id"),
+                            rs.getLong("tds_section_id"),
+                            rs.getString("section_code"),
+                            rs.getString("party_pan"),
+                            MoneyUtils.of(rs.getString("gross_amount")),
+                            MoneyUtils.of(rs.getString("applied_rate")),
+                            MoneyUtils.of(rs.getString("tds_amount")),
+                            rs.getInt("pan_missing_206aa") == 1,
+                            rs.getInt("challan_paid") == 1
+                    ));
+                }
+            }
+        }
+        return list;
     }
 
     private List<VoucherEntry> loadEntries(Connection conn, long voucherId) throws SQLException {

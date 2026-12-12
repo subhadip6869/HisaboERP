@@ -10,6 +10,7 @@ import app.vercel.originsd.hisaboerp.core.accounting.SignedAmount;
 import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyFeatures;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalculator;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalculator.GstSplit;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.GstTaxCalculator.InvoiceTaxSummary;
@@ -175,8 +176,30 @@ public class AccountingInvoiceVoucherController implements VoucherFormController
         resetForm();
     }
 
+    private CompanyFeatures activeFeatures() {
+        return shell != null && shell.appContext() != null
+                ? shell.appContext().getActiveSession()
+                .map(s -> CompanyFeatures.fromProfile(s.getProfile()))
+                .orElse(CompanyFeatures.defaults())
+                : CompanyFeatures.defaults();
+    }
+
     @Override
     public void applyF12Config(VoucherF12Config config) {
+        boolean gstOn = activeFeatures().enableGst();
+        txtPosStateCode.setDisable(!gstOn);
+        lblSupplyType.setVisible(gstOn);
+        lblSupplyType.setManaged(gstOn);
+        cmbCgstLedger.setDisable(!gstOn);
+        cmbSgstLedger.setDisable(!gstOn);
+        cmbIgstLedger.setDisable(!gstOn);
+        for (ServiceRowSlot row : rowSlots) {
+            row.txtSac.setDisable(!gstOn);
+            row.txtGstRate.setDisable(!gstOn);
+            if (!gstOn) {
+                row.txtGstRate.setText("0");
+            }
+        }
         recalculateAll();
     }
 
@@ -304,6 +327,21 @@ public class AccountingInvoiceVoucherController implements VoucherFormController
 
         InvoiceTaxSummary summary = GstTaxCalculator.calculateInvoiceSummary(
                 lines, parseDecimal(txtRoundOff.getText()), companyStateCode, txtPosStateCode.getText());
+
+        if (activeFeatures().enableCreditLimitChecks()
+                && type == VoucherParentType.SALES
+                && MoneyUtils.isPositive(party.creditLimit())) {
+            SignedAmount base = VoucherBalancePreviewHelper.computeProjection(
+                    shell, baseBalanceCache, party, List.of()).baseBalance();
+            SignedAmount projected = base.add(SignedAmount.of(summary.grandTotal(), DrCr.DR));
+            if (projected.isDebit() && projected.magnitude().compareTo(party.creditLimit()) > 0) {
+                BigDecimal over = MoneyUtils.subtract(projected.magnitude(), party.creditLimit());
+                throw new AccountingValidationException(
+                        "Credit Limit exceeded for '" + party.name() + "' by ₹ "
+                                + IndianCurrencyFormatter.format(over)
+                                + " (Limit: ₹ " + IndianCurrencyFormatter.format(party.creditLimit()) + ").");
+            }
+        }
 
         List<VoucherEntry> entries = InvoicePostingHelper.compileInvoiceEntries(
                 type, party, null, lines, summary,

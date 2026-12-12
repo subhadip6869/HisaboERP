@@ -9,9 +9,12 @@ import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
 import app.vercel.originsd.hisaboerp.core.events.EventBus;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.CompanySeeder;
 import app.vercel.originsd.hisaboerp.features.company.domain.ActiveCompanyChangedEvent;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyFeatures;
+import app.vercel.originsd.hisaboerp.features.company.domain.CompanyFeaturesChangedEvent;
 import app.vercel.originsd.hisaboerp.features.company.domain.CompanyProfile;
 import app.vercel.originsd.hisaboerp.features.company.domain.CompanyRepository;
 import app.vercel.originsd.hisaboerp.features.company.domain.CompanySummary;
+import app.vercel.originsd.hisaboerp.features.statutory.domain.GstinValidator;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -251,6 +254,41 @@ public final class CompanyService {
         if (activeSession == null) {
             throw new IllegalStateException("No active company is open.");
         }
+        CompanyFeatures cur = CompanyFeatures.fromProfile(activeSession.getProfile());
+        return updateCompanyFeatures(new CompanyFeatures(
+                cur.enableBillByBill(), enableCostCentres, cur.enableCreditLimitChecks(), cur.enableBankingBrs(),
+                enableInventory, cur.integrateAccountsWithInventory(), cur.enableMultipleGodowns(),
+                cur.enableAlternateUnits(), cur.enableSeparateDiscountCol(), cur.blockNegativeStock(),
+                enableGst, cur.gstin(), cur.gstRegType(), cur.stateCode(), cur.stateName(), cur.gstPeriodicity(),
+                enableTds, cur.tdsTan(), cur.tdsDeductorType()
+        ));
+    }
+
+    public CompanyProfile updateCompanyFeatures(CompanyFeatures f) {
+        if (activeSession == null) {
+            throw new IllegalStateException("No active company is open.");
+        }
+        Objects.requireNonNull(f, "features must not be null");
+        String cleanGstin = f.gstin() == null ? null : f.gstin().trim().toUpperCase();
+        String stateCode = f.stateCode();
+        String stateName = f.stateName();
+        if (f.enableGst() && cleanGstin != null && !cleanGstin.isBlank()) {
+            var parsed = GstinValidator.inspect(cleanGstin);
+            if (!parsed.formatValid()) {
+                throw new IllegalArgumentException("Invalid 15-character GSTIN format.");
+            }
+            stateCode = parsed.stateCode();
+            if (parsed.stateName() != null && !parsed.stateName().isBlank()) {
+                stateName = parsed.stateName();
+            }
+        }
+        String cleanTan = f.tdsTan() == null ? null : f.tdsTan().trim().toUpperCase();
+        if (f.enableTds() && cleanTan != null && !cleanTan.isBlank()) {
+            if (!cleanTan.matches("^[A-Z]{4}[0-9]{5}[A-Z]$")) {
+                throw new IllegalArgumentException("Invalid Company TAN format. Expected 10 characters like DELM12345E.");
+            }
+        }
+
         CompanyProfile current = activeSession.getProfile();
         CompanyProfile updated = new CompanyProfile(
                 current.id(),
@@ -258,30 +296,44 @@ public final class CompanyService {
                 current.name(),
                 current.mailingName(),
                 current.address(),
-                current.stateName(),
-                current.stateCode(),
+                stateName,
+                stateCode,
                 current.pincode(),
                 current.phone(),
                 current.email(),
-                current.gstin(),
+                cleanGstin,
                 current.pan(),
                 current.financialYearStart(),
                 current.booksBeginningFrom(),
                 current.baseCurrencySymbol(),
                 current.baseCurrencyName(),
                 current.decimalPlaces(),
-                enableInventory,
-                enableGst,
-                enableTds,
-                enableCostCentres
+                f.enableInventory(),
+                f.enableGst(),
+                f.enableTds(),
+                f.enableCostCentres(),
+                f.enableBillByBill(),
+                f.enableCreditLimitChecks(),
+                f.enableBankingBrs(),
+                f.integrateAccountsWithInventory(),
+                f.enableMultipleGodowns(),
+                f.enableAlternateUnits(),
+                f.enableSeparateDiscountCol(),
+                f.blockNegativeStock(),
+                f.gstRegType(),
+                f.gstPeriodicity(),
+                cleanTan,
+                f.tdsDeductorType()
         );
         activeSession.getTransactionManager().executeVoidInTransaction(conn -> {
             companyRepository.update(conn, updated);
             activeSession.getAuditLogService().record(
                     conn, "COMPANY_FEATURES", 1L, AuditAction.UPDATE,
                     null,
-                    "{\"inventory\":" + enableInventory + ",\"gst\":" + enableGst
-                            + ",\"tds\":" + enableTds + ",\"costCentres\":" + enableCostCentres + "}",
+                    "{\"inventory\":" + f.enableInventory() + ",\"gst\":" + f.enableGst()
+                            + ",\"tds\":" + f.enableTds() + ",\"costCentres\":" + f.enableCostCentres()
+                            + ",\"billByBill\":" + f.enableBillByBill() + ",\"creditLimit\":" + f.enableCreditLimitChecks()
+                            + ",\"banking\":" + f.enableBankingBrs() + "}",
                     "Updated company features for " + updated.name()
             );
         });
@@ -293,7 +345,7 @@ public final class CompanyService {
                 activeSession.getTransactionManager(),
                 activeSession.getAuditLogService()
         );
-        eventBus.publish(new ActiveCompanyChangedEvent(updated));
+        eventBus.publish(new CompanyFeaturesChangedEvent(CompanyFeatures.fromProfile(updated)));
         return updated;
     }
 

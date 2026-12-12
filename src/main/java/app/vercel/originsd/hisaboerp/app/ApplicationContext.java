@@ -7,10 +7,14 @@ import app.vercel.originsd.hisaboerp.core.keyboard.SingleKeyHotkeyHandler;
 import app.vercel.originsd.hisaboerp.core.keyboard.TallyKeymapEngine;
 import app.vercel.originsd.hisaboerp.core.theme.ThemeManager;
 import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMasterService;
+import app.vercel.originsd.hisaboerp.features.accounts.application.CostCentreService;
+import app.vercel.originsd.hisaboerp.features.accounts.domain.CostCentreRepository;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.LedgerQueryRepository;
 import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.DefaultCompanySeeder;
 import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.SqliteAccountGroupRepository;
+import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.SqliteCostCentreRepository;
 import app.vercel.originsd.hisaboerp.features.accounts.infrastructure.SqliteLedgerRepository;
+import app.vercel.originsd.hisaboerp.features.statutory.infrastructure.SqliteTdsRepository;
 import app.vercel.originsd.hisaboerp.features.banking.application.BankReconciliationService;
 import app.vercel.originsd.hisaboerp.features.company.application.ActiveCompanySession;
 import app.vercel.originsd.hisaboerp.features.company.application.CompanyBackupService;
@@ -22,6 +26,8 @@ import app.vercel.originsd.hisaboerp.features.inventory.infrastructure.SqliteSto
 import app.vercel.originsd.hisaboerp.features.reports.application.ReportService;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.BalanceSheetReportGenerator;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.BillsAgeingReportGenerator;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.CostCentreSummaryReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.DayBookReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.GstSummaryReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.Gstr1HsnSummaryReportGenerator;
@@ -29,6 +35,7 @@ import app.vercel.originsd.hisaboerp.features.reports.infrastructure.ItemStockLe
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.LedgerStatementReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.ProfitAndLossReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.StockSummaryReportGenerator;
+import app.vercel.originsd.hisaboerp.features.reports.infrastructure.TdsSummaryReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.TrialBalanceReportGenerator;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.BillAllocationService;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.VoucherPostingOrchestrator;
@@ -134,6 +141,24 @@ public final class ApplicationContext {
         ));
     }
 
+    public Optional<CostCentreRepository> createCostCentreRepository() {
+        return companyService.getActiveSession().map(session ->
+                new SqliteCostCentreRepository(session.getTransactionManager()));
+    }
+
+    public Optional<CostCentreService> createCostCentreService() {
+        return companyService.getActiveSession().map(session -> new CostCentreService(
+                new SqliteCostCentreRepository(session.getTransactionManager()),
+                session.getTransactionManager(),
+                session.getAuditLogService()
+        ));
+    }
+
+    public Optional<SqliteTdsRepository> createTdsRepository() {
+        return companyService.getActiveSession().map(session ->
+                new SqliteTdsRepository(session.getTransactionManager()));
+    }
+
     public Optional<VoucherService> createVoucherService() {
         return companyService.getActiveSession().map(session -> {
             SqliteVoucherRepository voucherRepo = new SqliteVoucherRepository(session.getTransactionManager());
@@ -198,9 +223,13 @@ public final class ApplicationContext {
                     new LedgerStatementReportGenerator(ledgerRepo, tm),
                     new StockSummaryReportGenerator(stockRepo),
                     new ItemStockLedgerReportGenerator(stockRepo, tm),
+                    new CostCentreSummaryReportGenerator(tm),
+                    new BillsAgeingReportGenerator(ReportType.BILLS_RECEIVABLE_AGEING, tm),
+                    new BillsAgeingReportGenerator(ReportType.BILLS_PAYABLE_AGEING, tm),
                     new GstSummaryReportGenerator(ReportType.GSTR_1, tm),
                     new Gstr1HsnSummaryReportGenerator(tm),
-                    new GstSummaryReportGenerator(ReportType.GSTR_3B, tm)
+                    new GstSummaryReportGenerator(ReportType.GSTR_3B, tm),
+                    new TdsSummaryReportGenerator(tm)
             ));
         });
     }
