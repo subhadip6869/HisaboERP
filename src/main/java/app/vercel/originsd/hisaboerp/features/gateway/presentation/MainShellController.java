@@ -31,10 +31,12 @@ import app.vercel.originsd.hisaboerp.features.updates.presentation.UpdateDialog;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.OpenVoucherForAlterEvent;
 import app.vercel.originsd.hisaboerp.features.vouchers.presentation.VoucherShellController;
 import javafx.application.Platform;
+import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
@@ -44,6 +46,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.StackPane;
@@ -120,6 +123,8 @@ public class MainShellController {
     private List<Label> navSectionLabels;
     private List<Node> companyScopedControls;
     private Map<AppRoute, Button> routeToNavButton;
+    private EventHandler<MouseEvent> outsideClickFocusFilter;
+    private Scene attachedFocusFilterScene;
     private boolean railCollapsed = false;
 
     public void initializeContext(ApplicationContext context) {
@@ -176,7 +181,31 @@ public class MainShellController {
         context.getEventBus().subscribe(OpenVoucherForAlterEvent.class, this::onOpenVoucherForAlter);
         context.getEventBus().subscribe(OpenReportDrillDownEvent.class, this::onOpenReportDrillDown);
         autoOpenLastCompany();
-        Platform.runLater(() -> rootPane.requestFocus());
+        installOutsideClickFocusClearer();
+    }
+
+    private void installOutsideClickFocusClearer() {
+        if (rootPane.getScene() != null) {
+            attachOutsideClickFilter(rootPane.getScene());
+        }
+        rootPane.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (oldScene != null && outsideClickFocusFilter != null && oldScene == attachedFocusFilterScene) {
+                oldScene.removeEventFilter(MouseEvent.MOUSE_PRESSED, outsideClickFocusFilter);
+                attachedFocusFilterScene = null;
+            }
+            if (newScene != null) {
+                attachOutsideClickFilter(newScene);
+            }
+        });
+    }
+
+    private void attachOutsideClickFilter(Scene scene) {
+        if (attachedFocusFilterScene != null && outsideClickFocusFilter != null) {
+            attachedFocusFilterScene.removeEventFilter(MouseEvent.MOUSE_PRESSED, outsideClickFocusFilter);
+        }
+        outsideClickFocusFilter = NavigationManager.createOutsideClickFocusFilter(scene, workspaceSlot);
+        scene.addEventFilter(MouseEvent.MOUSE_PRESSED, outsideClickFocusFilter);
+        attachedFocusFilterScene = scene;
     }
 
     private void configureNavigationManager() {

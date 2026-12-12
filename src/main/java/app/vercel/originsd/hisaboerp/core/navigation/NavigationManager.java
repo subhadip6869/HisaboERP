@@ -1,10 +1,18 @@
 package app.vercel.originsd.hisaboerp.core.navigation;
 
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.event.EventHandler;
 import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Pane;
 
 import java.util.ArrayDeque;
@@ -190,6 +198,55 @@ public final class NavigationManager {
         if (entry.controller() instanceof ViewLifecycle lifecycle) {
             lifecycle.onShow();
         }
+        scheduleWorkspaceRootFocus();
+    }
+
+    private void scheduleWorkspaceRootFocus() {
+        try {
+            Platform.runLater(contentHost::requestFocus);
+        } catch (IllegalStateException ignored) {
+            // Headless unit test without initialized JavaFX Toolkit
+        }
+    }
+
+    /**
+     * Returns {@code true} if {@code node} is an editable input control
+     * ({@link TextInputControl}, {@link ComboBox}, {@link DatePicker}, {@link Spinner})
+     * or a descendant of one.
+     */
+    public static boolean isEditableInputNode(Node node) {
+        Node current = node;
+        while (current != null) {
+            if (current instanceof TextInputControl
+                    || current instanceof ComboBox<?>
+                    || current instanceof DatePicker
+                    || current instanceof Spinner<?>) {
+                return true;
+            }
+            current = current.getParent();
+        }
+        return false;
+    }
+
+    /**
+     * Creates a scene-level {@link MouseEvent#MOUSE_PRESSED} filter that clears focus to
+     * {@code rootContainer} whenever an editable input currently has focus and the user
+     * clicks outside any {@link TextInputControl}, {@link ComboBox}, {@link DatePicker},
+     * {@link Spinner}, or descendant node.
+     */
+    public static EventHandler<MouseEvent> createOutsideClickFocusFilter(Scene scene, Node rootContainer) {
+        Objects.requireNonNull(scene, "scene must not be null");
+        Objects.requireNonNull(rootContainer, "rootContainer must not be null");
+        return event -> {
+            Node focusOwner = scene.getFocusOwner();
+            if (!isEditableInputNode(focusOwner)) {
+                return;
+            }
+            Node targetNode = event.getTarget() instanceof Node node ? node : null;
+            if (!isEditableInputNode(targetNode)) {
+                rootContainer.requestFocus();
+            }
+        };
     }
 
     private void refreshBreadcrumb() {

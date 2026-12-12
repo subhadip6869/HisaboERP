@@ -259,9 +259,6 @@ public class VoucherShellController implements ViewLifecycle {
         } finally {
             suppressDirtyTracking = false;
         }
-        if (activeBodyController != null) {
-            activeBodyController.focusFirstField();
-        }
     }
 
     private void applyHeaderThemeAndMetadata() {
