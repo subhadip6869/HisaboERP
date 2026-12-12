@@ -32,7 +32,7 @@ jobs:
           cache: maven
 
       - name: Run JUnit 5 test suite
-        run: mvn -B test
+        run: xvfb-run -a mvn -B test
 
   # ============================================================================
   # Stage 2: Build Native Installers (4 Targets via packaging scripts)
