@@ -1,6 +1,7 @@
 package app.vercel.originsd.hisaboerp.features.io.presentation;
 
 import app.vercel.originsd.hisaboerp.app.ApplicationContext;
+import app.vercel.originsd.hisaboerp.core.navigation.ViewLifecycle;
 import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMasterService;
 import app.vercel.originsd.hisaboerp.features.inventory.application.InventoryMasterService;
 import app.vercel.originsd.hisaboerp.features.io.application.LocalXmlSyncClient;
@@ -20,7 +21,7 @@ import java.util.Optional;
 /**
  * Controller for XML Import/Export, localhost:9000 sync, and the built-in Step-by-Step Migration Guide.
  */
-public class DataExchangeController {
+public class DataExchangeController implements ViewLifecycle {
 
     private static final String BUILT_IN_GUIDE = """
             HISABOERP STEP-BY-STEP DATA MIGRATION & BACKUP GUIDE

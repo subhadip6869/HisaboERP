@@ -9,6 +9,9 @@ import app.vercel.originsd.hisaboerp.core.keyboard.FocusStack;
 import app.vercel.originsd.hisaboerp.core.keyboard.ShortcutKey;
 import app.vercel.originsd.hisaboerp.core.keyboard.ShortcutRegistry;
 import app.vercel.originsd.hisaboerp.core.keyboard.SingleKeyHotkeyHandler;
+import app.vercel.originsd.hisaboerp.core.navigation.AppRoute;
+import app.vercel.originsd.hisaboerp.core.navigation.NavigationManager;
+import app.vercel.originsd.hisaboerp.core.navigation.NavigationManager.NavigationEntry;
 import app.vercel.originsd.hisaboerp.core.theme.Theme;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 import app.vercel.originsd.hisaboerp.features.accounts.presentation.AccountsMasterController;
@@ -21,6 +24,7 @@ import app.vercel.originsd.hisaboerp.features.company.presentation.CompanyManage
 import app.vercel.originsd.hisaboerp.features.company.presentation.SettingsController;
 import app.vercel.originsd.hisaboerp.features.inventory.presentation.InventoryMasterController;
 import app.vercel.originsd.hisaboerp.features.io.presentation.DataExchangeController;
+import app.vercel.originsd.hisaboerp.features.reports.domain.OpenReportDrillDownEvent;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
 import app.vercel.originsd.hisaboerp.features.reports.presentation.ReportsController;
 import app.vercel.originsd.hisaboerp.features.updates.presentation.UpdateDialog;
@@ -37,24 +41,27 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
-import javafx.scene.control.Tab;
-import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
- * Controller for the original 4-zone HisaboERP desktop shell:
+ * Controller for the 4-zone HisaboERP desktop shell:
  * Top Command Header, Collapsible Left Navigation Rail (Ctrl+B),
- * Center Tabbed Workspace (Ctrl+Tab), and Bottom Contextual Shortcut & Calculator Dock (Ctrl+N).
+ * Single-Screen Workspace driven by {@link NavigationManager},
+ * and Bottom Contextual Shortcut & Calculator Dock (Ctrl+N).
  */
 public class MainShellController {
 
@@ -94,8 +101,8 @@ public class MainShellController {
 
     @FXML private Label lblBreadcrumb;
     @FXML private Label lblActiveDateBanner;
-    @FXML private TabPane workspaceTabPane;
-    @FXML private Tab tabOverview;
+    @FXML private StackPane workspaceSlot;
+    @FXML private GridPane overviewPane;
 
     @FXML private Label lblSelectedCompanyName;
     @FXML private Label lblCurrentPeriod;
@@ -108,9 +115,11 @@ public class MainShellController {
     @FXML private Label lblFooterBrand;
 
     private ApplicationContext context;
+    private NavigationManager navigationManager;
     private List<Button> navButtons;
     private List<Label> navSectionLabels;
     private List<Node> companyScopedControls;
+    private Map<AppRoute, Button> routeToNavButton;
     private boolean railCollapsed = false;
 
     public void initializeContext(ApplicationContext context) {
@@ -127,7 +136,25 @@ public class MainShellController {
                 navGst, navReports, navBanking, navDataExchange,
                 btnPrint, btnExport, btnImport, btnFeatures, txtQuickJump
         );
+        this.routeToNavButton = Map.ofEntries(
+                Map.entry(AppRoute.OVERVIEW, navOverview),
+                Map.entry(AppRoute.ACCOUNTS, navAccounts),
+                Map.entry(AppRoute.INVENTORY, navInventory),
+                Map.entry(AppRoute.CONTRA, navContra),
+                Map.entry(AppRoute.PAYMENT, navPayment),
+                Map.entry(AppRoute.RECEIPT, navReceipt),
+                Map.entry(AppRoute.JOURNAL, navJournal),
+                Map.entry(AppRoute.SALES, navSales),
+                Map.entry(AppRoute.PURCHASE, navPurchase),
+                Map.entry(AppRoute.GST_RETURNS, navGst),
+                Map.entry(AppRoute.REPORTS, navReports),
+                Map.entry(AppRoute.BANKING, navBanking),
+                Map.entry(AppRoute.COMPANY, navCompanyInfo),
+                Map.entry(AppRoute.DATA_EXCHANGE, navDataExchange)
+        );
         updateCompanyScopedControlsState(false);
+
+        configureNavigationManager();
 
         LocalDate today = LocalDate.now();
         FinancialYear fy = FinancialYear.forDate(today);
@@ -144,47 +171,95 @@ public class MainShellController {
 
         registerGlobalShortcuts();
         registerNavigationHotkeys();
-        workspaceTabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
-            if (newTab != null && newTab.getUserData() instanceof VoucherShellController vchController) {
-                vchController.activateScreenShortcuts();
-            } else {
-                context.getShortcutRegistry().clearScreenBindings();
-            }
-        });
+
         context.getEventBus().subscribe(ActiveCompanyChangedEvent.class, this::onActiveCompanyChanged);
         context.getEventBus().subscribe(OpenVoucherForAlterEvent.class, this::onOpenVoucherForAlter);
+        context.getEventBus().subscribe(OpenReportDrillDownEvent.class, this::onOpenReportDrillDown);
         autoOpenLastCompany();
         Platform.runLater(() -> rootPane.requestFocus());
     }
 
+    private void configureNavigationManager() {
+        this.navigationManager = new NavigationManager(workspaceSlot);
+        this.navigationManager.setUnsavedDiscardConfirmer(this::confirmDiscardUnsavedChanges);
+        this.navigationManager.setOverviewEntrySupplier(() -> new NavigationEntry(
+                AppRoute.OVERVIEW,
+                "Overview",
+                overviewPane,
+                null,
+                () -> context.getShortcutRegistry().clearScreenBindings(),
+                null
+        ));
+
+        lblBreadcrumb.textProperty().bind(navigationManager.breadcrumbProperty());
+        navigationManager.currentRouteProperty().addListener((obs, oldRoute, newRoute) ->
+                setActiveNavButton(routeToNavButton.get(newRoute))
+        );
+        navigationManager.forceResetToOverview();
+    }
+
+    private boolean confirmDiscardUnsavedChanges() {
+        Alert confirm = new Alert(
+                Alert.AlertType.CONFIRMATION,
+                "You have unsaved changes on this screen. Discard changes and leave?",
+                ButtonType.YES, ButtonType.NO
+        );
+        confirm.setTitle("Unsaved Changes");
+        confirm.setHeaderText(null);
+        if (rootPane.getScene() != null) {
+            if (rootPane.getScene().getWindow() != null) {
+                confirm.initOwner(rootPane.getScene().getWindow());
+            }
+            confirm.getDialogPane().getStylesheets().addAll(rootPane.getScene().getStylesheets());
+        }
+        Button noBtn = (Button) confirm.getDialogPane().lookupButton(ButtonType.NO);
+        if (noBtn != null) {
+            noBtn.setDefaultButton(true);
+        }
+        return confirm.showAndWait().orElse(ButtonType.NO) == ButtonType.YES;
+    }
+
+    private void onOpenReportDrillDown(OpenReportDrillDownEvent event) {
+        Platform.runLater(() -> {
+            if (!requireActiveCompany()) return;
+            loadFxmlEntry(
+                    AppRoute.REPORTS,
+                    event.reportType().getTitle(),
+                    "/app/vercel/originsd/hisaboerp/features/reports/ReportsView.fxml",
+                    (ReportsController c) -> c.initializeContext(
+                            context, event.reportType(), event.ledgerId(), event.fromDate(), event.toDate()),
+                    () -> context.getShortcutRegistry().clearScreenBindings()
+            ).ifPresent(navigationManager::push);
+        });
+    }
+
     private void onOpenVoucherForAlter(OpenVoucherForAlterEvent event) {
         Platform.runLater(() -> {
-            if (!requireActiveCompany()) {
-                return;
-            }
+            if (!requireActiveCompany()) return;
             context.createVoucherService()
                     .flatMap(s -> s.findById(event.voucherId()))
                     .ifPresent(voucher -> {
-                        openVoucherTab(voucher.voucherTypeCode(), null);
-                        String tabTitle = voucher.voucherTypeCode().getDisplayName() + " (" + voucher.voucherTypeCode().getShortcut() + ")";
-                        for (Tab tab : workspaceTabPane.getTabs()) {
-                            if (tabTitle.equals(tab.getText()) && tab.getUserData() instanceof VoucherShellController c) {
-                                c.loadVoucherForAlter(voucher.id());
-                                break;
-                            }
-                        }
+                        AppRoute route = AppRoute.forVoucherType(voucher.voucherTypeCode());
+                        String seg = voucher.voucherTypeCode().getDisplayName() + " #" + voucher.voucherNumber();
+                        loadFxmlEntry(
+                                route,
+                                seg,
+                                "/app/vercel/originsd/hisaboerp/features/vouchers/VoucherShell.fxml",
+                                (VoucherShellController c) -> {
+                                    c.initializeContext(context, voucher.voucherTypeCode());
+                                    c.loadVoucherForAlter(voucher.id());
+                                },
+                                null
+                        ).ifPresent(navigationManager::push);
                     });
         });
     }
 
     private void autoOpenLastCompany() {
         String lastCode = context.getConfigService().getLastCompanyCode();
-        java.util.List<app.vercel.originsd.hisaboerp.features.company.domain.CompanySummary> companies =
-                context.getCompanyService().discoverCompanies();
-        if (companies.isEmpty()) {
-            return;
-        }
-        app.vercel.originsd.hisaboerp.features.company.domain.CompanySummary target = companies.stream()
+        var companies = context.getCompanyService().discoverCompanies();
+        if (companies.isEmpty()) return;
+        var target = companies.stream()
                 .filter(c -> c.companyCode().equals(lastCode))
                 .findFirst()
                 .orElse(companies.getFirst());
@@ -200,44 +275,35 @@ public class MainShellController {
             CompanyProfile company = event.activeCompany();
             boolean hasCompany = company != null;
             updateCompanyScopedControlsState(hasCompany);
-            workspaceTabPane.getTabs().removeIf(tab ->
-                    tab != tabOverview && !"Company & Backup".equals(tab.getText()) && !"Settings".equals(tab.getText()));
             if (!hasCompany) {
                 FinancialYear fy = FinancialYear.forDate(LocalDate.now());
                 btnCompanyFyPill.setText("No Company Selected  •  " + fy.getLabel());
                 lblSelectedCompanyName.setText("No Company Open (Press F1 or Alt+F3)");
-                lblBreadcrumb.setText("HisaboERP  /  Overview");
+                navigationManager.setCompanySuffix("");
             } else {
                 FinancialYear fy = FinancialYear.forDate(company.financialYearStart());
                 btnCompanyFyPill.setText(company.name() + " (" + company.companyCode() + ")  •  " + fy.getLabel());
                 lblSelectedCompanyName.setText(company.name() + " [" + company.companyCode() + "]");
                 lblCurrentPeriod.setText(fy.formatPeriod());
-                workspaceTabPane.getSelectionModel().select(tabOverview);
-                setActiveNavButton(navOverview);
-                lblBreadcrumb.setText("HisaboERP  /  Overview  •  " + company.name());
+                navigationManager.setCompanySuffix(company.name());
             }
+            navigationManager.forceResetToOverview();
         });
     }
 
     private void updateCompanyScopedControlsState(boolean companyActive) {
-        if (companyScopedControls == null) {
-            return;
-        }
+        if (companyScopedControls == null) return;
         for (Node control : companyScopedControls) {
-            if (control != null) {
-                control.setDisable(!companyActive);
-            }
+            if (control != null) control.setDisable(!companyActive);
         }
-        if (!companyActive && txtQuickJump != null) {
-            txtQuickJump.clear();
-        }
+        if (!companyActive && txtQuickJump != null) txtQuickJump.clear();
     }
 
     private boolean requireActiveCompany() {
         if (context != null && context.getActiveSession().isPresent()) {
             return true;
         }
-        lblBreadcrumb.setText("HisaboERP  /  Select or Create a Company first (F1)");
+        navigationManager.setCompanySuffix("Select or Create a Company first (F1)");
         return false;
     }
 
@@ -267,7 +333,6 @@ public class MainShellController {
 
         registry.registerGlobal(ShortcutKey.ctrl(KeyCode.K), "Quick Jump", this::focusQuickJump);
         registry.registerGlobal(ShortcutKey.ctrl(KeyCode.B), "Toggle Sidebar", this::onToggleRailAction);
-        registry.registerGlobal(ShortcutKey.ctrl(KeyCode.TAB), "Next Tab", this::selectNextWorkspaceTab);
         registry.registerGlobal(ShortcutKey.ctrl(KeyCode.N), "Toggle Calculator", this::toggleCalculator);
         registry.registerGlobal(ShortcutKey.ctrl(KeyCode.M), "Return to Workspace", this::returnFromCalculator);
         registry.registerGlobal(ShortcutKey.alt(KeyCode.C), "Quick Create Ledger", this::onQuickCreateLedger);
@@ -275,10 +340,8 @@ public class MainShellController {
     }
 
     private void onQuickCreateLedger() {
-        if (!requireActiveCompany()) {
-            return;
-        }
-        Node focusOwner = rootPane.getScene() != null ? rootPane.getScene().getFocusOwner() : workspaceTabPane;
+        if (!requireActiveCompany()) return;
+        Node focusOwner = rootPane.getScene() != null ? rootPane.getScene().getFocusOwner() : workspaceSlot;
         QuickLedgerModal.showAndWait(
                 context,
                 rootPane.getScene() != null ? rootPane.getScene().getWindow() : null,
@@ -299,9 +362,7 @@ public class MainShellController {
     }
 
     private void focusQuickJump() {
-        if (!requireActiveCompany()) {
-            return;
-        }
+        if (!requireActiveCompany()) return;
         Node currentFocus = rootPane.getScene() != null ? rootPane.getScene().getFocusOwner() : null;
         if (currentFocus != null && currentFocus != txtQuickJump) {
             context.getFocusStack().push(currentFocus);
@@ -317,14 +378,14 @@ public class MainShellController {
             return;
         }
         String query = txtQuickJump.getText() == null ? "" : txtQuickJump.getText().trim().toLowerCase();
-        if (query.isEmpty()) {
-            return;
-        }
+        if (query.isEmpty()) return;
+
         if (query.contains("sale")) onSalesVoucherAction();
         else if (query.contains("purch")) onPurchaseVoucherAction();
         else if (query.contains("pay")) onPaymentVoucherAction();
         else if (query.contains("rec")) onReceiptVoucherAction();
         else if (query.contains("con")) onContraVoucherAction();
+        else if (query.contains("jour") && query.contains("stock")) onStockJournalAction();
         else if (query.contains("jour")) onJournalVoucherAction();
         else if (query.contains("acc") || query.contains("ledg")) onAccountsInfoClick();
         else if (query.contains("inv") || query.contains("stock")) onInventoryInfoClick();
@@ -332,7 +393,7 @@ public class MainShellController {
         else if (query.contains("rep") || query.contains("bal") || query.contains("trial")) onReportsClick();
         else if (query.contains("bank") || query.contains("brs")) onBankingClick();
         else if (query.contains("comp") || query.contains("back")) onCompanyInfoAction();
-        else openPlaceholderTab("Search: " + txtQuickJump.getText().trim(), "Quick Jump results will appear here.");
+        else showPlaceholderView(AppRoute.SEARCH, "Search: " + txtQuickJump.getText().trim(), "Quick Jump results will appear here.");
         txtQuickJump.clear();
     }
 
@@ -356,14 +417,6 @@ public class MainShellController {
         }
     }
 
-    private void selectNextWorkspaceTab() {
-        int count = workspaceTabPane.getTabs().size();
-        if (count > 1) {
-            int next = (workspaceTabPane.getSelectionModel().getSelectedIndex() + 1) % count;
-            workspaceTabPane.getSelectionModel().select(next);
-        }
-    }
-
     public void toggleCalculator() {
         boolean opening = !calculatorPanel.isVisible();
         if (opening) {
@@ -384,16 +437,14 @@ public class MainShellController {
         calculatorPanel.setManaged(false);
         FocusStack focusStack = context.getFocusStack();
         if (!focusStack.popAndRestore()) {
-            workspaceTabPane.requestFocus();
+            workspaceSlot.requestFocus();
         }
     }
 
     @FXML
     private void onEvaluateCalculator() {
         String expr = txtCalculatorInput.getText();
-        if (expr == null || expr.isBlank()) {
-            return;
-        }
+        if (expr == null || expr.isBlank()) return;
         try {
             BigDecimal result = CalculatorEvaluator.evaluate(expr);
             txtCalculatorHistory.appendText(expr.trim() + " = " + IndianCurrencyFormatter.format(result) + "\n");
@@ -420,9 +471,12 @@ public class MainShellController {
             context.getFocusStack().popAndRestore();
             return;
         }
-        Tab selected = workspaceTabPane.getSelectionModel().getSelectedItem();
-        if (selected != null && selected != tabOverview && selected.isClosable()) {
-            workspaceTabPane.getTabs().remove(selected);
+        if (navigationManager.getCurrentController() instanceof VoucherShellController vch
+                && vch.dismissOverlaysIfOpen()) {
+            return;
+        }
+        if (navigationManager.canGoBack()) {
+            navigationManager.goBack();
             return;
         }
         confirmExit();
@@ -457,14 +511,7 @@ public class MainShellController {
         }
     }
 
-    private void openPlaceholderTab(String title, String description) {
-        for (Tab tab : workspaceTabPane.getTabs()) {
-            if (title.equals(tab.getText())) {
-                workspaceTabPane.getSelectionModel().select(tab);
-                lblBreadcrumb.setText("HisaboERP  /  " + title);
-                return;
-            }
-        }
+    private void showPlaceholderView(AppRoute route, String title, String description) {
         VBox box = new VBox(8);
         box.setStyle("-fx-padding: 16;");
         VBox card = new VBox(8);
@@ -476,89 +523,100 @@ public class MainShellController {
         card.getChildren().addAll(heading, body);
         box.getChildren().add(card);
 
-        Tab tab = new Tab(title, box);
-        tab.setClosable(true);
-        workspaceTabPane.getTabs().add(tab);
-        workspaceTabPane.getSelectionModel().select(tab);
-        lblBreadcrumb.setText("HisaboERP  /  " + title);
+        navigationManager.navigateToRoot(new NavigationEntry(
+                route, title, box, null,
+                () -> context.getShortcutRegistry().clearScreenBindings(),
+                null
+        ));
     }
 
-    @FXML private void onOverviewClick() {
-        setActiveNavButton(navOverview);
-        workspaceTabPane.getSelectionModel().select(tabOverview);
-        lblBreadcrumb.setText("HisaboERP  /  Overview");
-    }
-
-    private <T> void openFxmlTab(String title, String fxmlResource, java.util.function.Consumer<T> controllerInitializer) {
-        for (Tab tab : workspaceTabPane.getTabs()) {
-            if (title.equals(tab.getText())) {
-                workspaceTabPane.getSelectionModel().select(tab);
-                lblBreadcrumb.setText("HisaboERP  /  " + title);
-                return;
-            }
-        }
+    private <T> Optional<NavigationEntry> loadFxmlEntry(
+            AppRoute route,
+            String breadcrumbSegment,
+            String fxmlResource,
+            Consumer<T> controllerInitializer,
+            Runnable onActivate
+    ) {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource(fxmlResource));
             Parent view = loader.load();
             T controller = loader.getController();
             controllerInitializer.accept(controller);
-            Tab tab = new Tab(title, view);
-            tab.setUserData(controller);
-            tab.setClosable(true);
-            workspaceTabPane.getTabs().add(tab);
-            workspaceTabPane.getSelectionModel().select(tab);
-            lblBreadcrumb.setText("HisaboERP  /  " + title);
+            return Optional.of(new NavigationEntry(route, breadcrumbSegment, view, controller, onActivate, null));
         } catch (Exception ex) {
-            openPlaceholderTab(title, "Failed to load view: " + ex.getMessage());
+            showPlaceholderView(route, breadcrumbSegment, "Failed to load view: " + ex.getMessage());
+            return Optional.empty();
         }
+    }
+
+    private <T> void navigateToRootFxml(
+            AppRoute route,
+            String fxmlResource,
+            Consumer<T> controllerInitializer
+    ) {
+        loadFxmlEntry(
+                route,
+                route.getTitle(),
+                fxmlResource,
+                controllerInitializer,
+                () -> context.getShortcutRegistry().clearScreenBindings()
+        ).ifPresent(navigationManager::navigateToRoot);
+    }
+
+    @FXML
+    private void onOverviewClick() {
+        navigationManager.navigateToRoot(new NavigationEntry(
+                AppRoute.OVERVIEW,
+                "Overview",
+                overviewPane,
+                null,
+                () -> context.getShortcutRegistry().clearScreenBindings(),
+                null
+        ));
     }
 
     @FXML private void onAccountsInfoClick() {
         if (!requireActiveCompany()) return;
-        setActiveNavButton(navAccounts);
-        openFxmlTab("Accounts & Ledgers",
+        navigateToRootFxml(AppRoute.ACCOUNTS,
                 "/app/vercel/originsd/hisaboerp/features/accounts/AccountsMasterView.fxml",
                 (AccountsMasterController c) -> c.initializeContext(context));
     }
 
     @FXML private void onInventoryInfoClick() {
         if (!requireActiveCompany()) return;
-        setActiveNavButton(navInventory);
-        openFxmlTab("Inventory & HSN",
+        navigateToRootFxml(AppRoute.INVENTORY,
                 "/app/vercel/originsd/hisaboerp/features/inventory/InventoryMasterView.fxml",
                 (InventoryMasterController c) -> c.initializeContext(context));
     }
 
     @FXML private void onGstClick() {
         if (!requireActiveCompany()) return;
-        setActiveNavButton(navGst);
-        openReportsTab("GST Returns", ReportType.GSTR_1);
+        navigateToRootFxml(AppRoute.GST_RETURNS,
+                "/app/vercel/originsd/hisaboerp/features/reports/ReportsView.fxml",
+                (ReportsController c) -> c.initializeContext(context, ReportType.GSTR_1));
     }
 
     @FXML private void onReportsClick() {
         if (!requireActiveCompany()) return;
-        setActiveNavButton(navReports);
-        openReportsTab("Financial Reports", ReportType.TRIAL_BALANCE);
-    }
-
-    private void openReportsTab(String tabTitle, ReportType reportType) {
-        if (!requireActiveCompany()) return;
-        openFxmlTab(tabTitle,
+        navigateToRootFxml(AppRoute.REPORTS,
                 "/app/vercel/originsd/hisaboerp/features/reports/ReportsView.fxml",
-                (ReportsController c) -> c.initializeContext(context, reportType));
+                (ReportsController c) -> c.initializeContext(context, ReportType.TRIAL_BALANCE));
     }
 
     @FXML private void onBankingClick() {
         if (!requireActiveCompany()) return;
-        setActiveNavButton(navBanking);
-        openFxmlTab("Banking & BRS",
+        navigateToRootFxml(AppRoute.BANKING,
                 "/app/vercel/originsd/hisaboerp/features/banking/BankingView.fxml",
                 (BankingController c) -> c.initializeContext(context));
     }
 
     @FXML private void onSelectCompanyAction() { onCompanyInfoAction(); }
+
     @FXML private void onShutCompanyAction() {
         if (!requireActiveCompany()) return;
+        if (navigationManager.hasActiveUnsavedChanges() && !confirmDiscardUnsavedChanges()) {
+            return;
+        }
         context.getCompanyService().shutActiveCompany();
     }
 
@@ -599,33 +657,34 @@ public class MainShellController {
     }
 
     @FXML private void onSwitchCompanyAction() { onCompanyInfoAction(); }
+
     @FXML private void onCompanyInfoAction() {
-        setActiveNavButton(navCompanyInfo);
-        openFxmlTab("Company & Backup",
+        navigateToRootFxml(AppRoute.COMPANY,
                 "/app/vercel/originsd/hisaboerp/features/company/CompanyManagementView.fxml",
                 (CompanyManagementController c) -> c.initializeContext(context));
     }
 
-    private void openVoucherTab(VoucherParentType type, Button navButton) {
+    private void openVoucherRoot(VoucherParentType type) {
         if (!requireActiveCompany()) return;
-        if (navButton != null) {
-            setActiveNavButton(navButton);
-        }
-        String tabTitle = type.getDisplayName() + " (" + type.getShortcut() + ")";
-        openFxmlTab(tabTitle,
+        AppRoute route = AppRoute.forVoucherType(type);
+        loadFxmlEntry(
+                route,
+                route.getTitle(),
                 "/app/vercel/originsd/hisaboerp/features/vouchers/VoucherShell.fxml",
-                (VoucherShellController c) -> c.initializeContext(context, type));
+                (VoucherShellController c) -> c.initializeContext(context, type),
+                null
+        ).ifPresent(navigationManager::navigateToRoot);
     }
 
-    @FXML private void onContraVoucherAction() { openVoucherTab(VoucherParentType.CONTRA, navContra); }
-    @FXML private void onPaymentVoucherAction() { openVoucherTab(VoucherParentType.PAYMENT, navPayment); }
-    @FXML private void onReceiptVoucherAction() { openVoucherTab(VoucherParentType.RECEIPT, navReceipt); }
-    @FXML private void onJournalVoucherAction() { openVoucherTab(VoucherParentType.JOURNAL, navJournal); }
-    @FXML private void onSalesVoucherAction() { openVoucherTab(VoucherParentType.SALES, navSales); }
-    @FXML private void onPurchaseVoucherAction() { openVoucherTab(VoucherParentType.PURCHASE, navPurchase); }
-    @FXML private void onCreditNoteAction() { openVoucherTab(VoucherParentType.CREDIT_NOTE, null); }
-    @FXML private void onDebitNoteAction() { openVoucherTab(VoucherParentType.DEBIT_NOTE, null); }
-    private void onStockJournalAction() { openVoucherTab(VoucherParentType.STOCK_JOURNAL, null); }
+    @FXML private void onContraVoucherAction() { openVoucherRoot(VoucherParentType.CONTRA); }
+    @FXML private void onPaymentVoucherAction() { openVoucherRoot(VoucherParentType.PAYMENT); }
+    @FXML private void onReceiptVoucherAction() { openVoucherRoot(VoucherParentType.RECEIPT); }
+    @FXML private void onJournalVoucherAction() { openVoucherRoot(VoucherParentType.JOURNAL); }
+    @FXML private void onSalesVoucherAction() { openVoucherRoot(VoucherParentType.SALES); }
+    @FXML private void onPurchaseVoucherAction() { openVoucherRoot(VoucherParentType.PURCHASE); }
+    @FXML private void onCreditNoteAction() { openVoucherRoot(VoucherParentType.CREDIT_NOTE); }
+    @FXML private void onDebitNoteAction() { openVoucherRoot(VoucherParentType.DEBIT_NOTE); }
+    private void onStockJournalAction() { openVoucherRoot(VoucherParentType.STOCK_JOURNAL); }
 
     @FXML private void onFeaturesAction() {
         if (!requireActiveCompany()) return;
@@ -636,7 +695,7 @@ public class MainShellController {
     }
 
     @FXML private void onConfigureAction() {
-        openFxmlTab("Settings",
+        navigateToRootFxml(AppRoute.SETTINGS,
                 "/app/vercel/originsd/hisaboerp/features/company/SettingsView.fxml",
                 (SettingsController c) -> {
                     c.initializeContext(context);
@@ -650,15 +709,17 @@ public class MainShellController {
                 rootPane.getScene() != null ? rootPane.getScene().getWindow() : null
         );
     }
+
     @FXML private void onPrintAction() {
         if (!requireActiveCompany()) return;
-        openReportsTab("Financial Reports", ReportType.TRIAL_BALANCE);
+        onReportsClick();
     }
+
     @FXML private void onExportAction() { onImportAction(); }
+
     @FXML private void onImportAction() {
         if (!requireActiveCompany()) return;
-        setActiveNavButton(navDataExchange);
-        openFxmlTab("XML Migration & Guide",
+        navigateToRootFxml(AppRoute.DATA_EXCHANGE,
                 "/app/vercel/originsd/hisaboerp/features/io/DataExchangeView.fxml",
                 (DataExchangeController c) -> c.initializeContext(context));
     }

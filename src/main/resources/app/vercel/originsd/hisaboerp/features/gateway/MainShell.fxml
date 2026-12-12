@@ -5,8 +5,6 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
-<?import javafx.scene.control.Tab?>
-<?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.BorderPane?>
@@ -14,6 +12,7 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
@@ -215,7 +214,7 @@
         </ScrollPane>
     </left>
 
-    <!-- 3. CENTER TABBED WORKSPACE -->
+    <!-- 3. CENTER SINGLE-SCREEN WORKSPACE -->
     <center>
         <VBox styleClass="center-workspace">
             <HBox styleClass="breadcrumb-bar" alignment="CENTER_LEFT" spacing="10">
@@ -225,55 +224,53 @@
                 <Button text="Select Company (F1)" styleClass="brand-primary-btn" onAction="#onSelectCompanyAction" focusTraversable="false"/>
             </HBox>
 
-            <TabPane fx:id="workspaceTabPane" styleClass="workspace-tab-pane" VBox.vgrow="ALWAYS" tabClosingPolicy="SELECTED_TAB">
-                <Tab fx:id="tabOverview" text="Overview" closable="false">
-                    <GridPane hgap="14" vgap="14">
-                        <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
-                        <columnConstraints>
-                            <ColumnConstraints percentWidth="55"/>
-                            <ColumnConstraints percentWidth="45"/>
-                        </columnConstraints>
+            <StackPane fx:id="workspaceSlot" VBox.vgrow="ALWAYS">
+                <GridPane fx:id="overviewPane" hgap="14" vgap="14">
+                    <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+                    <columnConstraints>
+                        <ColumnConstraints percentWidth="55"/>
+                        <ColumnConstraints percentWidth="45"/>
+                    </columnConstraints>
 
-                        <!-- Active Company Card -->
-                        <VBox GridPane.columnIndex="0" styleClass="surface-card" spacing="10">
-                            <HBox alignment="CENTER_LEFT" spacing="8">
-                                <FontIcon iconLiteral="bi-building" iconSize="16" iconColor="#0F766E"/>
-                                <Label text="Active Company Workspace" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
-                            </HBox>
-                            <Separator/>
-                            <HBox spacing="24">
-                                <VBox spacing="2">
-                                    <Label text="COMPANY" styleClass="secondary-text" style="-fx-font-size: 11px; -fx-font-weight: bold;"/>
-                                    <Label fx:id="lblSelectedCompanyName" text="No Company Open (Press F1 or Alt+F3)" style="-fx-font-weight: bold;"/>
-                                </VBox>
-                                <VBox spacing="2">
-                                    <Label text="FINANCIAL PERIOD" styleClass="secondary-text" style="-fx-font-size: 11px; -fx-font-weight: bold;"/>
-                                    <Label fx:id="lblCurrentPeriod" text="1-Apr-2026 to 31-Mar-2027" style="-fx-font-weight: bold;"/>
-                                </VBox>
-                            </HBox>
+                    <!-- Active Company Card -->
+                    <VBox GridPane.columnIndex="0" styleClass="surface-card" spacing="10">
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <FontIcon iconLiteral="bi-building" iconSize="16" iconColor="#0F766E"/>
+                            <Label text="Active Company Workspace" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+                        </HBox>
+                        <Separator/>
+                        <HBox spacing="24">
                             <VBox spacing="2">
-                                <Label text="WORKING DATE" styleClass="secondary-text" style="-fx-font-size: 11px; -fx-font-weight: bold;"/>
-                                <Label fx:id="lblCurrentDate" text="Wednesday, 1-Apr-2026"/>
+                                <Label text="COMPANY" styleClass="secondary-text" style="-fx-font-size: 11px; -fx-font-weight: bold;"/>
+                                <Label fx:id="lblSelectedCompanyName" text="No Company Open (Press F1 or Alt+F3)" style="-fx-font-weight: bold;"/>
                             </VBox>
+                            <VBox spacing="2">
+                                <Label text="FINANCIAL PERIOD" styleClass="secondary-text" style="-fx-font-size: 11px; -fx-font-weight: bold;"/>
+                                <Label fx:id="lblCurrentPeriod" text="1-Apr-2026 to 31-Mar-2027" style="-fx-font-weight: bold;"/>
+                            </VBox>
+                        </HBox>
+                        <VBox spacing="2">
+                            <Label text="WORKING DATE" styleClass="secondary-text" style="-fx-font-size: 11px; -fx-font-weight: bold;"/>
+                            <Label fx:id="lblCurrentDate" text="Wednesday, 1-Apr-2026"/>
                         </VBox>
+                    </VBox>
 
-                        <!-- Keyboard Productivity Card -->
-                        <VBox GridPane.columnIndex="1" styleClass="surface-card" spacing="8">
-                            <HBox alignment="CENTER_LEFT" spacing="8">
-                                <FontIcon iconLiteral="bi-keyboard" iconSize="16" iconColor="#0F766E"/>
-                                <Label text="Keyboard-First Shortcuts" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
-                            </HBox>
-                            <Separator/>
-                            <Label text="Ctrl+K   Quick Jump to any screen or ledger"/>
-                            <Label text="Ctrl+B   Collapse / Expand navigation rail"/>
-                            <Label text="Ctrl+Tab Switch between open workspace tabs"/>
-                            <Label text="F4 – F9  Open Contra, Payment, Receipt, Journal, Sales, Purchase"/>
-                            <Label text="Alt+C    Create Master inline from any voucher field"/>
-                            <Label text="Ctrl+N   Toggle live arithmetic Calculator dock"/>
-                        </VBox>
-                    </GridPane>
-                </Tab>
-            </TabPane>
+                    <!-- Keyboard Productivity Card -->
+                    <VBox GridPane.columnIndex="1" styleClass="surface-card" spacing="8">
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <FontIcon iconLiteral="bi-keyboard" iconSize="16" iconColor="#0F766E"/>
+                            <Label text="Keyboard-First Shortcuts" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+                        </HBox>
+                        <Separator/>
+                        <Label text="Ctrl+K   Quick Jump to any screen or ledger"/>
+                        <Label text="Ctrl+B   Collapse / Expand navigation rail"/>
+                        <Label text="Esc      Back to previous screen / Overview"/>
+                        <Label text="F4 – F9  Open Contra, Payment, Receipt, Journal, Sales, Purchase"/>
+                        <Label text="Alt+C    Create Master inline from any voucher field"/>
+                        <Label text="Ctrl+N   Toggle live arithmetic Calculator dock"/>
+                    </VBox>
+                </GridPane>
+            </StackPane>
         </VBox>
     </center>
 

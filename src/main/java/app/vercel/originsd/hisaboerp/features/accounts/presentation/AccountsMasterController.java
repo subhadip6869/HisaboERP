@@ -5,6 +5,7 @@ import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
+import app.vercel.originsd.hisaboerp.core.navigation.ViewLifecycle;
 import app.vercel.originsd.hisaboerp.features.accounts.application.AccountMasterService;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.AccountGroup;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
@@ -26,7 +27,7 @@ import java.util.Optional;
 /**
  * Controller for viewing and creating Account Groups and Ledgers.
  */
-public class AccountsMasterController {
+public class AccountsMasterController implements ViewLifecycle {
 
     @FXML private TextField txtSearchLedger;
     @FXML private TableView<Ledger> tblLedgers;
@@ -72,6 +73,18 @@ public class AccountsMasterController {
 
         txtSearchLedger.textProperty().addListener((obs, oldVal, newVal) -> filterLedgers(newVal));
         onRefresh();
+    }
+
+    @Override
+    public void onShow() {
+        onRefresh();
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return editingLedger != null
+                || (txtLedgerName.getText() != null && !txtLedgerName.getText().isBlank())
+                || (txtGstin.getText() != null && !txtGstin.getText().isBlank());
     }
 
     @FXML

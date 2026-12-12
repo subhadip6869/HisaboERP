@@ -5,6 +5,7 @@ import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.keyboard.ShortcutKey;
 import app.vercel.originsd.hisaboerp.core.keyboard.ShortcutRegistry;
+import app.vercel.originsd.hisaboerp.core.navigation.ViewLifecycle;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 import app.vercel.originsd.hisaboerp.features.accounts.presentation.QuickLedgerModal;
@@ -53,7 +54,7 @@ import java.util.Optional;
  * F12 configure, Alt+C, Alt+P, Ctrl+A), dynamic specialized voucher body via {@link VoucherTemplateFactory},
  * non-blocking slide-out F12 configuration drawer, narration, live totals, and recent vouchers register.
  */
-public class VoucherShellController {
+public class VoucherShellController implements ViewLifecycle {
 
     private static final String CUSTOM_ENTER_KEY = "hisaboerp.customEnterNavigation";
     private static final List<String> ALL_BADGE_CLASSES = List.of(
@@ -111,6 +112,8 @@ public class VoucherShellController {
     private boolean manualNumbering = false;
     private Long editingVoucherId = null;
     private Voucher lastSavedVoucher = null;
+    private boolean dirty = false;
+    private boolean suppressDirtyTracking = false;
 
     public void initializeContext(ApplicationContext context, VoucherParentType initialType) {
         this.context = context;
@@ -148,6 +151,9 @@ public class VoucherShellController {
                 activeBodyController.focusFirstField();
             }
         });
+        txtRefNo.textProperty().addListener((o, ov, nv) -> markDirtyIfInteractive());
+        dpRefDate.valueProperty().addListener((o, ov, nv) -> markDirtyIfInteractive());
+        txtNarration.textProperty().addListener((o, ov, nv) -> markDirtyIfInteractive());
         txtNarration.setOnAction(e -> promptAcceptAndSave());
         txtNarration.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.BACK_SPACE
@@ -199,17 +205,60 @@ public class VoucherShellController {
         registry.registerScreen(ShortcutKey.alt(KeyCode.J), "Statutory Adjustment", this::onAltJAction);
     }
 
+    @Override
+    public void onShow() {
+        if (activeBodyController != null) {
+            boolean prevSuppress = suppressDirtyTracking;
+            suppressDirtyTracking = true;
+            try {
+                activeBodyController.refreshMasters();
+            } finally {
+                suppressDirtyTracking = prevSuppress;
+            }
+        }
+        refreshRecentVouchers();
+        activateScreenShortcuts();
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return dirty;
+    }
+
+    /**
+     * Closes slide-out F12 drawer if open so Esc dismisses overlays before leaving screen.
+     */
+    public boolean dismissOverlaysIfOpen() {
+        if (f12Drawer != null && f12Drawer.isVisible()) {
+            onCloseF12Drawer();
+            return true;
+        }
+        return false;
+    }
+
+    private void markDirtyIfInteractive() {
+        if (!suppressDirtyTracking) {
+            dirty = true;
+        }
+    }
+
     public void setVoucherType(VoucherParentType type) {
         if (type == null) return;
         this.currentVoucherType = type;
         this.activeStrategy = strategyRegistry.getStrategy(type);
         this.activeConfig = loadCompanyF12Config();
 
-        applyHeaderThemeAndMetadata();
-        VoucherTemplateMode initialMode = resolveSupportedOrAvailableMode(activeStrategy.defaultTemplateMode());
-        loadBodyTemplate(initialMode, null);
-        rebuildF12DrawerOptions();
-        refreshRecentVouchers();
+        suppressDirtyTracking = true;
+        try {
+            applyHeaderThemeAndMetadata();
+            VoucherTemplateMode initialMode = resolveSupportedOrAvailableMode(activeStrategy.defaultTemplateMode());
+            loadBodyTemplate(initialMode, null);
+            rebuildF12DrawerOptions();
+            refreshRecentVouchers();
+            dirty = false;
+        } finally {
+            suppressDirtyTracking = false;
+        }
         if (activeBodyController != null) {
             activeBodyController.focusFirstField();
         }
@@ -496,6 +545,7 @@ public class VoucherShellController {
         lblTotalRight.setText(summary.rightLabel());
         lblDiff.setText(summary.statusText());
         lblExtraSummary.setText(summary.extraSummaryText() == null ? "" : summary.extraSummaryText());
+        markDirtyIfInteractive();
     }
 
     private void promptAcceptAndSave() {
@@ -607,16 +657,22 @@ public class VoucherShellController {
 
     @FXML
     private void onClearForm() {
-        txtRefNo.clear();
-        dpRefDate.setValue(null);
-        txtNarration.clear();
-        if (!manualNumbering) {
-            txtVoucherNumber.clear();
+        suppressDirtyTracking = true;
+        try {
+            txtRefNo.clear();
+            dpRefDate.setValue(null);
+            txtNarration.clear();
+            if (!manualNumbering) {
+                txtVoucherNumber.clear();
+            }
+            if (activeBodyController != null) {
+                activeBodyController.resetForm();
+            }
+            refreshTotalsDisplay();
+            dirty = false;
+        } finally {
+            suppressDirtyTracking = false;
         }
-        if (activeBodyController != null) {
-            activeBodyController.resetForm();
-        }
-        refreshTotalsDisplay();
         lblStatus.setText("Form cleared.");
     }
 
@@ -642,35 +698,41 @@ public class VoucherShellController {
 
     public void loadVoucherForAlter(long voucherId) {
         context.createVoucherPostingOrchestrator().flatMap(o -> o.findById(voucherId)).ifPresent(v -> {
-            this.currentVoucherType = v.voucherTypeCode();
-            this.activeStrategy = strategyRegistry.getStrategy(v.voucherTypeCode());
-            this.activeConfig = loadCompanyF12Config();
-            applyHeaderThemeAndMetadata();
+            suppressDirtyTracking = true;
+            try {
+                this.currentVoucherType = v.voucherTypeCode();
+                this.activeStrategy = strategyRegistry.getStrategy(v.voucherTypeCode());
+                this.activeConfig = loadCompanyF12Config();
+                applyHeaderThemeAndMetadata();
 
-            VoucherTemplateMode targetMode = v.entryMode() != null
-                    ? v.entryMode()
-                    : inferModeForLegacyVoucher(v);
-            loadBodyTemplate(targetMode, null);
+                VoucherTemplateMode targetMode = v.entryMode() != null
+                        ? v.entryMode()
+                        : inferModeForLegacyVoucher(v);
+                loadBodyTemplate(targetMode, null);
 
-            boolean wasCancelled = v.status() == VoucherStatus.CANCELLED;
-            editingVoucherId = v.id();
-            lblVoucherHeader.setText((wasCancelled ? "Restore & Alter " : "Alter ")
-                    + v.voucherTypeCode().getDisplayName() + " #" + v.voucherNumber());
-            txtVoucherNumber.setText(v.voucherNumber());
-            btnSaveVoucher.setText(wasCancelled ? "Restore & Save (Ctrl+A)" : "Update (Ctrl+A)");
-            btnCancelAlter.setVisible(true);
-            btnCancelAlter.setManaged(true);
+                boolean wasCancelled = v.status() == VoucherStatus.CANCELLED;
+                editingVoucherId = v.id();
+                lblVoucherHeader.setText((wasCancelled ? "Restore & Alter " : "Alter ")
+                        + v.voucherTypeCode().getDisplayName() + " #" + v.voucherNumber());
+                txtVoucherNumber.setText(v.voucherNumber());
+                btnSaveVoucher.setText(wasCancelled ? "Restore & Save (Ctrl+A)" : "Update (Ctrl+A)");
+                btnCancelAlter.setVisible(true);
+                btnCancelAlter.setManaged(true);
 
-            dpVoucherDate.setValue(v.voucherDate());
-            txtRefNo.setText(v.referenceNo() == null ? "" : v.referenceNo());
-            dpRefDate.setValue(v.referenceDate());
-            txtNarration.setText(v.narration() == null ? "" : v.narration());
+                dpVoucherDate.setValue(v.voucherDate());
+                txtRefNo.setText(v.referenceNo() == null ? "" : v.referenceNo());
+                dpRefDate.setValue(v.referenceDate());
+                txtNarration.setText(v.narration() == null ? "" : v.narration());
 
-            if (activeBodyController != null) {
-                activeBodyController.hydrateFromVoucher(v);
+                if (activeBodyController != null) {
+                    activeBodyController.hydrateFromVoucher(v);
+                }
+                this.lastSavedVoucher = v;
+                refreshTotalsDisplay();
+                dirty = false;
+            } finally {
+                suppressDirtyTracking = false;
             }
-            this.lastSavedVoucher = v;
-            refreshTotalsDisplay();
             lblStatus.setText("Editing " + v.voucherTypeCode().getDisplayName() + " #" + v.voucherNumber()
                     + " in " + activeMode.getDisplayName());
         });

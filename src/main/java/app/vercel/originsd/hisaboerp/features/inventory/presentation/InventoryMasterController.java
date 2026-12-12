@@ -4,6 +4,7 @@ import app.vercel.originsd.hisaboerp.app.ApplicationContext;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
+import app.vercel.originsd.hisaboerp.core.navigation.ViewLifecycle;
 import app.vercel.originsd.hisaboerp.features.inventory.application.InventoryMasterService;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.GstTaxability;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItem;
@@ -25,7 +26,7 @@ import java.util.Optional;
 /**
  * Controller for Inventory Stock Items, Units, and HSN/SAC management.
  */
-public class InventoryMasterController {
+public class InventoryMasterController implements ViewLifecycle {
 
     @FXML private TableView<StockItem> tblItems;
     @FXML private TableColumn<StockItem, String> colItemName;
@@ -62,6 +63,18 @@ public class InventoryMasterController {
         SearchableComboBoxSupport.install(cmbUnit, u -> u.symbol() + " (" + u.formalName() + ")");
 
         onRefresh();
+    }
+
+    @Override
+    public void onShow() {
+        onRefresh();
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return editingItem != null
+                || (txtItemName.getText() != null && !txtItemName.getText().isBlank())
+                || (txtHsnCode.getText() != null && !txtHsnCode.getText().isBlank());
     }
 
     @FXML

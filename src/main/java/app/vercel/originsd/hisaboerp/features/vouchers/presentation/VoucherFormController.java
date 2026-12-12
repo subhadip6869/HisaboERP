@@ -125,6 +125,10 @@ public interface VoucherFormController {
 
     void hydrateFromTransfer(VoucherTransferState transferState);
 
+    default boolean hasUnsavedChanges() {
+        return false;
+    }
+
     default void handleAltJAction() {
         // Optional per-template handler (e.g., Journal Statutory Adjustment)
     }

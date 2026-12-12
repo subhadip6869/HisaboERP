@@ -2,6 +2,7 @@ package app.vercel.originsd.hisaboerp.features.company.presentation;
 
 import app.vercel.originsd.hisaboerp.app.ApplicationContext;
 import app.vercel.originsd.hisaboerp.app.HisaboApplication;
+import app.vercel.originsd.hisaboerp.core.navigation.ViewLifecycle;
 import app.vercel.originsd.hisaboerp.core.theme.Theme;
 import app.vercel.originsd.hisaboerp.features.updates.presentation.UpdateDialog;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.SideLabelStyle;
@@ -20,7 +21,7 @@ import java.nio.file.Path;
 /**
  * Controller for F12 Application Settings (Data Directory & Theme configuration).
  */
-public class SettingsController {
+public class SettingsController implements ViewLifecycle {
 
     @FXML private TextField txtDataDir;
     @FXML private ComboBox<Theme> cmbTheme;
@@ -56,6 +57,25 @@ public class SettingsController {
             });
             cmbSideLabelStyle.setValue(context.getConfigService().getVoucherSideLabelStyle());
         }
+    }
+
+    @Override
+    public void onShow() {
+        txtDataDir.setText(context.getDefaultDataDirectory().toString());
+        cmbTheme.setValue(context.getThemeManager().getCurrentTheme());
+        if (cmbSideLabelStyle != null) {
+            cmbSideLabelStyle.setValue(context.getConfigService().getVoucherSideLabelStyle());
+        }
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        String currentDir = txtDataDir.getText() == null ? "" : txtDataDir.getText().trim();
+        boolean dirChanged = !currentDir.equals(context.getDefaultDataDirectory().toString());
+        boolean themeChanged = cmbTheme.getValue() != null && cmbTheme.getValue() != context.getThemeManager().getCurrentTheme();
+        boolean sideChanged = cmbSideLabelStyle != null && cmbSideLabelStyle.getValue() != null
+                && cmbSideLabelStyle.getValue() != context.getConfigService().getVoucherSideLabelStyle();
+        return dirChanged || themeChanged || sideChanged;
     }
 
     @FXML

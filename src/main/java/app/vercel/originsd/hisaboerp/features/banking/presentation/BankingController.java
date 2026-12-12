@@ -3,6 +3,7 @@ package app.vercel.originsd.hisaboerp.features.banking.presentation;
 import app.vercel.originsd.hisaboerp.app.ApplicationContext;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
+import app.vercel.originsd.hisaboerp.core.navigation.ViewLifecycle;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.banking.application.BankReconciliationService;
 import app.vercel.originsd.hisaboerp.features.banking.application.BankReconciliationService.BrsEntry;
@@ -24,7 +25,7 @@ import java.util.Optional;
 /**
  * Controller for Bank Reconciliation (BRS) & Cheque Register.
  */
-public class BankingController {
+public class BankingController implements ViewLifecycle {
 
     @FXML private ComboBox<Ledger> cmbBankLedger;
     @FXML private DatePicker dpBankDate;
@@ -70,6 +71,28 @@ public class BankingController {
         colBankDate.setCellValueFactory(c -> new SimpleStringProperty(
                 c.getValue().bankReconcileDate() == null ? "Pending" : c.getValue().bankReconcileDate().toString()));
 
+        onRefresh();
+    }
+
+    @Override
+    public void onShow() {
+        Ledger selected = cmbBankLedger.getValue();
+        context.createAccountMasterService().ifPresent(acct -> {
+            List<Ledger> banks = acct.listActiveLedgers().stream()
+                    .filter(l -> "Bank Accounts".equals(l.groupName())
+                            || "Bank OD A/c".equals(l.groupName())
+                            || "Bank OD/OCC".equals(l.groupName()))
+                    .toList();
+            cmbBankLedger.getItems().clear();
+            cmbBankLedger.getItems().add(null);
+            cmbBankLedger.getItems().addAll(banks);
+            if (selected != null) {
+                banks.stream().filter(b -> b.id() == selected.id()).findFirst()
+                        .ifPresentOrElse(cmbBankLedger::setValue, () -> cmbBankLedger.getSelectionModel().selectFirst());
+            } else {
+                cmbBankLedger.getSelectionModel().selectFirst();
+            }
+        });
         onRefresh();
     }
 

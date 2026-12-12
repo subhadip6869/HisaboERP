@@ -2,6 +2,7 @@ package app.vercel.originsd.hisaboerp.features.company.presentation;
 
 import app.vercel.originsd.hisaboerp.app.ApplicationContext;
 import app.vercel.originsd.hisaboerp.core.accounting.FinancialYear;
+import app.vercel.originsd.hisaboerp.core.navigation.ViewLifecycle;
 import app.vercel.originsd.hisaboerp.features.company.application.ActiveCompanySession;
 import app.vercel.originsd.hisaboerp.features.company.domain.BackupManifest;
 import app.vercel.originsd.hisaboerp.features.company.domain.CompanyProfile;
@@ -32,7 +33,7 @@ import java.util.logging.Logger;
 /**
  * Controller for local company creation, selection (F1), shutting (Alt+F1), and .hbk backup/restore (Alt+F3).
  */
-public class CompanyManagementController {
+public class CompanyManagementController implements ViewLifecycle {
 
     private static final Logger LOGGER = Logger.getLogger(CompanyManagementController.class.getName());
     private static final DateTimeFormatter FY_FMT = DateTimeFormatter.ofPattern("d-MMM-yyyy");
@@ -95,6 +96,18 @@ public class CompanyManagementController {
             }
         });
         onRefreshCompanies();
+    }
+
+    @Override
+    public void onShow() {
+        onRefreshCompanies();
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return editingActiveCompany
+                || (txtCompanyName.getText() != null && !txtCompanyName.getText().isBlank())
+                || (txtGstin.getText() != null && !txtGstin.getText().isBlank());
     }
 
     @FXML

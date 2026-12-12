@@ -5,11 +5,13 @@ import app.vercel.originsd.hisaboerp.core.accounting.FinancialYear;
 import app.vercel.originsd.hisaboerp.core.accounting.IndianCurrencyFormatter;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.keyboard.SearchableComboBoxSupport;
+import app.vercel.originsd.hisaboerp.core.navigation.ViewLifecycle;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.Ledger;
 import app.vercel.originsd.hisaboerp.features.io.application.ExcelReportExporter;
 import app.vercel.originsd.hisaboerp.features.io.application.PdfReportExporter;
 import app.vercel.originsd.hisaboerp.features.reports.application.ReportService;
 import app.vercel.originsd.hisaboerp.features.reports.domain.DrillDownTarget;
+import app.vercel.originsd.hisaboerp.features.reports.domain.OpenReportDrillDownEvent;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportFilter;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportResult;
 import app.vercel.originsd.hisaboerp.features.reports.domain.ReportRow;
@@ -35,7 +37,7 @@ import java.util.Optional;
  * Controller for Trial Balance, Balance Sheet, P&L, Day Book, Ledger Statement, and GSTR-1/3B
  * with Enter drill-down and PDF/Excel export.
  */
-public class ReportsController {
+public class ReportsController implements ViewLifecycle {
 
     @FXML private ComboBox<ReportType> cmbReportType;
     @FXML private Label lblLedgerFilter;
@@ -55,6 +57,16 @@ public class ReportsController {
     private ReportResult currentResult;
 
     public void initializeContext(ApplicationContext context, ReportType initialType) {
+        initializeContext(context, initialType, null, null, null);
+    }
+
+    public void initializeContext(
+            ApplicationContext context,
+            ReportType initialType,
+            Long initialLedgerId,
+            LocalDate fromDate,
+            LocalDate toDate
+    ) {
         this.context = context;
 
         cmbReportType.setItems(FXCollections.observableArrayList(ReportType.values()));
@@ -66,16 +78,11 @@ public class ReportsController {
         updateReportChrome(cmbReportType.getValue());
 
         FinancialYear fy = FinancialYear.current();
-        dpFrom.setValue(fy.getStartDate());
-        dpTo.setValue(fy.getEndDate());
+        dpFrom.setValue(fromDate != null ? fromDate : fy.getStartDate());
+        dpTo.setValue(toDate != null ? toDate : fy.getEndDate());
 
         SearchableComboBoxSupport.install(cmbLedger, l -> l.name() + " (" + l.groupName() + ")");
-        context.createAccountMasterService().ifPresent(acct -> {
-            SearchableComboBoxSupport.setItems(cmbLedger, acct.listActiveLedgers());
-            if (!cmbLedger.getItems().isEmpty()) {
-                cmbLedger.getSelectionModel().selectFirst();
-            }
-        });
+        refreshLedgerOptions(initialLedgerId);
 
         colParticulars.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().particulars()));
         colCategory.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().category()));
@@ -99,6 +106,28 @@ public class ReportsController {
         });
 
         onGenerate();
+    }
+
+    @Override
+    public void onShow() {
+        Long currentLedgerId = cmbLedger.getValue() != null ? cmbLedger.getValue().id() : null;
+        refreshLedgerOptions(currentLedgerId);
+        onGenerate();
+    }
+
+    private void refreshLedgerOptions(Long preferredLedgerId) {
+        context.createAccountMasterService().ifPresent(acct -> {
+            SearchableComboBoxSupport.setItems(cmbLedger, acct.listActiveLedgers());
+            if (preferredLedgerId != null) {
+                cmbLedger.getItems().stream()
+                        .filter(l -> l.id() == preferredLedgerId)
+                        .findFirst()
+                        .ifPresent(cmbLedger::setValue);
+            }
+            if (cmbLedger.getValue() == null && !cmbLedger.getItems().isEmpty()) {
+                cmbLedger.getSelectionModel().selectFirst();
+            }
+        });
     }
 
     private void updateReportChrome(ReportType type) {
@@ -177,11 +206,12 @@ public class ReportsController {
             return;
         }
         if (row.drillDownTarget() == DrillDownTarget.LEDGER_STATEMENT) {
-            cmbLedger.getItems().stream()
-                    .filter(l -> l.id() == row.drillDownEntityId())
-                    .findFirst()
-                    .ifPresent(l -> cmbLedger.setValue(l));
-            cmbReportType.setValue(ReportType.LEDGER_STATEMENT);
+            context.getEventBus().publish(new OpenReportDrillDownEvent(
+                    ReportType.LEDGER_STATEMENT,
+                    row.drillDownEntityId(),
+                    dpFrom.getValue(),
+                    dpTo.getValue()
+            ));
         } else if (row.drillDownTarget() == DrillDownTarget.VOUCHER) {
             context.getEventBus().publish(new OpenVoucherForAlterEvent(row.drillDownEntityId()));
         }
