@@ -2,12 +2,13 @@ package app.vercel.originsd.hisaboerp.features.vouchers.domain;
 
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * ISP-segregated read repository for Vouchers.
+ * ISP-segregated read repository for Vouchers, Bill Allocations, Bank Allocations, and Invoice Lines.
  */
 public interface VoucherQueryRepository {
 
@@ -18,4 +19,12 @@ public interface VoucherQueryRepository {
     List<Voucher> findRecent(int limit);
 
     long resolveVoucherTypeId(VoucherParentType parentType);
+
+    List<PendingBill> findPendingBillsByLedger(long ledgerId);
+
+    Optional<BigDecimal> findLastItemRate(long stockItemId, VoucherParentType voucherType);
+
+    List<CostCentre> findAllCostCentres();
+
+    CostCentre getOrCreateCostCentre(String name);
 }

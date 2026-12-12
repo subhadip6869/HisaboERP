@@ -147,6 +147,22 @@ public final class SqliteStockItemRepository implements StockItemRepository {
     }
 
     @Override
+    public Godown createGodown(String name, String address) {
+        String sql = "INSERT INTO godowns (name, address, is_primary) VALUES (?, ?, 0)";
+        return transactionManager.executeInTransaction(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                ps.setString(1, name.trim());
+                ps.setString(2, address);
+                ps.executeUpdate();
+                try (ResultSet keys = ps.getGeneratedKeys()) {
+                    keys.next();
+                    return new Godown(keys.getLong(1), name.trim(), null, address, false);
+                }
+            }
+        });
+    }
+
+    @Override
     public List<StockItem> findAllActiveItems() {
         String sql = ITEM_SELECT + " WHERE i.is_active = 1 ORDER BY i.name";
         return transactionManager.executeReadOnly(conn -> {

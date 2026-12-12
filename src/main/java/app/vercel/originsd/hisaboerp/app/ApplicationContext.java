@@ -25,7 +25,12 @@ import app.vercel.originsd.hisaboerp.features.reports.infrastructure.GstSummaryR
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.LedgerStatementReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.ProfitAndLossReportGenerator;
 import app.vercel.originsd.hisaboerp.features.reports.infrastructure.TrialBalanceReportGenerator;
+import app.vercel.originsd.hisaboerp.features.vouchers.application.BillAllocationService;
+import app.vercel.originsd.hisaboerp.features.vouchers.application.VoucherPostingOrchestrator;
 import app.vercel.originsd.hisaboerp.features.vouchers.application.VoucherService;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherConfigRepository;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherQueryRepository;
+import app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.SqliteVoucherConfigRepository;
 import app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.SqliteVoucherRepository;
 
 import java.nio.file.Path;
@@ -129,17 +134,38 @@ public final class ApplicationContext {
             SqliteVoucherRepository voucherRepo = new SqliteVoucherRepository(session.getTransactionManager());
             SqliteLedgerRepository ledgerRepo = new SqliteLedgerRepository(session.getTransactionManager());
             SqliteStockItemRepository stockRepo = new SqliteStockItemRepository(session.getTransactionManager());
+            SqliteVoucherConfigRepository configRepo = new SqliteVoucherConfigRepository(session.getTransactionManager());
             return new VoucherService(
                     voucherRepo,
                     voucherRepo,
                     ledgerRepo,
                     ledgerRepo,
                     stockRepo,
-                    VoucherService.defaultStrategyRegistry(ledgerRepo),
+                    VoucherService.defaultStrategyRegistry(ledgerRepo, configRepo),
                     session.getTransactionManager(),
                     session.getAuditLogService()
             );
         });
+    }
+
+    public Optional<VoucherPostingOrchestrator> createVoucherPostingOrchestrator() {
+        return companyService.getActiveSession().map(session -> {
+            SqliteVoucherRepository voucherRepo = new SqliteVoucherRepository(session.getTransactionManager());
+            return new VoucherPostingOrchestrator(
+                    createVoucherService().orElseThrow(),
+                    new BillAllocationService(voucherRepo)
+            );
+        });
+    }
+
+    public Optional<VoucherConfigRepository> createVoucherConfigRepository() {
+        return companyService.getActiveSession()
+                .map(session -> new SqliteVoucherConfigRepository(session.getTransactionManager()));
+    }
+
+    public Optional<VoucherQueryRepository> createVoucherQueryRepository() {
+        return companyService.getActiveSession()
+                .map(session -> new SqliteVoucherRepository(session.getTransactionManager()));
     }
 
     public Optional<ReportService> createReportService() {

@@ -36,11 +36,14 @@
             <Label text="Appearance Theme:" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
             <ComboBox fx:id="cmbTheme" prefWidth="220" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
 
-            <Label text="Config File Path:" GridPane.rowIndex="2" GridPane.columnIndex="0" styleClass="secondary-text"/>
-            <Label fx:id="lblConfigPath" text="" GridPane.rowIndex="2" GridPane.columnIndex="1" styleClass="secondary-text"/>
+            <Label text="Voucher Side Labels:" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <ComboBox fx:id="cmbSideLabelStyle" prefWidth="220" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
 
-            <Label text="Logs Directory:" GridPane.rowIndex="3" GridPane.columnIndex="0" styleClass="secondary-text"/>
-            <Label fx:id="lblLogsPath" text="" GridPane.rowIndex="3" GridPane.columnIndex="1" styleClass="secondary-text"/>
+            <Label text="Config File Path:" GridPane.rowIndex="3" GridPane.columnIndex="0" styleClass="secondary-text"/>
+            <Label fx:id="lblConfigPath" text="" GridPane.rowIndex="3" GridPane.columnIndex="1" styleClass="secondary-text"/>
+
+            <Label text="Logs Directory:" GridPane.rowIndex="4" GridPane.columnIndex="0" styleClass="secondary-text"/>
+            <Label fx:id="lblLogsPath" text="" GridPane.rowIndex="4" GridPane.columnIndex="1" styleClass="secondary-text"/>
         </GridPane>
 
         <HBox alignment="CENTER_RIGHT" spacing="8">

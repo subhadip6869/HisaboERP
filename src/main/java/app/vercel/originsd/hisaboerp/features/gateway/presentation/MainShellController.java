@@ -25,7 +25,7 @@ import app.vercel.originsd.hisaboerp.features.reports.domain.ReportType;
 import app.vercel.originsd.hisaboerp.features.reports.presentation.ReportsController;
 import app.vercel.originsd.hisaboerp.features.updates.presentation.UpdateDialog;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.OpenVoucherForAlterEvent;
-import app.vercel.originsd.hisaboerp.features.vouchers.presentation.VoucherEntryController;
+import app.vercel.originsd.hisaboerp.features.vouchers.presentation.VoucherShellController;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -144,6 +144,13 @@ public class MainShellController {
 
         registerGlobalShortcuts();
         registerNavigationHotkeys();
+        workspaceTabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+            if (newTab != null && newTab.getUserData() instanceof VoucherShellController vchController) {
+                vchController.activateScreenShortcuts();
+            } else {
+                context.getShortcutRegistry().clearScreenBindings();
+            }
+        });
         context.getEventBus().subscribe(ActiveCompanyChangedEvent.class, this::onActiveCompanyChanged);
         context.getEventBus().subscribe(OpenVoucherForAlterEvent.class, this::onOpenVoucherForAlter);
         autoOpenLastCompany();
@@ -161,7 +168,7 @@ public class MainShellController {
                         openVoucherTab(voucher.voucherTypeCode(), null);
                         String tabTitle = voucher.voucherTypeCode().getDisplayName() + " (" + voucher.voucherTypeCode().getShortcut() + ")";
                         for (Tab tab : workspaceTabPane.getTabs()) {
-                            if (tabTitle.equals(tab.getText()) && tab.getUserData() instanceof VoucherEntryController c) {
+                            if (tabTitle.equals(tab.getText()) && tab.getUserData() instanceof VoucherShellController c) {
                                 c.loadVoucherForAlter(voucher.id());
                                 break;
                             }
@@ -606,8 +613,8 @@ public class MainShellController {
         }
         String tabTitle = type.getDisplayName() + " (" + type.getShortcut() + ")";
         openFxmlTab(tabTitle,
-                "/app/vercel/originsd/hisaboerp/features/vouchers/VoucherEntryView.fxml",
-                (VoucherEntryController c) -> c.initializeContext(context, type));
+                "/app/vercel/originsd/hisaboerp/features/vouchers/VoucherShell.fxml",
+                (VoucherShellController c) -> c.initializeContext(context, type));
     }
 
     @FXML private void onContraVoucherAction() { openVoucherTab(VoucherParentType.CONTRA, navContra); }

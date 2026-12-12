@@ -4,28 +4,54 @@ import app.vercel.originsd.hisaboerp.core.accounting.DrCr;
 import app.vercel.originsd.hisaboerp.core.accounting.MoneyUtils;
 import app.vercel.originsd.hisaboerp.core.database.TransactionManager;
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.BankAllocation;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.BankTransactionType;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.BillAllocation;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.BillRefType;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.CostCentre;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.PendingBill;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.Voucher;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherCommandRepository;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherEntry;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherInventoryEntry;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherItemLine;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherQueryRepository;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherStatus;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherTemplateMode;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
  * SQLite JDBC implementation of VoucherQueryRepository and VoucherCommandRepository.
+ * Atomically persists and hydrates voucher headers, accounting entries, inventory movements,
+ * invoice item/service/charge lines, bill allocations, and bank allocations.
  */
 public final class SqliteVoucherRepository implements VoucherQueryRepository, VoucherCommandRepository {
+
+    private static final String HEADER_SELECT = """
+            SELECT v.id, v.voucher_number, v.voucher_type_id, v.voucher_type_code,
+                   v.voucher_date, v.effective_date, v.reference_no, v.reference_date,
+                   v.party_ledger_id, l.name AS party_name, v.narration, v.total_amount,
+                   v.status, v.is_optional, v.place_of_supply_state_code,
+                   v.entry_mode, v.original_invoice_no, v.original_invoice_date,
+                   v.note_reason, v.statutory_adjustment_reason, v.dispatch_details
+            FROM vouchers v
+            LEFT JOIN ledgers l ON l.id = v.party_ledger_id
+            """;
 
     private final TransactionManager transactionManager;
 
@@ -79,8 +105,10 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                 INSERT INTO vouchers (
                     voucher_number, voucher_type_id, voucher_type_code, voucher_date, effective_date,
                     reference_no, reference_date, party_ledger_id, narration, total_amount,
-                    status, is_optional, place_of_supply_state_code
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    status, is_optional, place_of_supply_state_code,
+                    entry_mode, original_invoice_no, original_invoice_date,
+                    note_reason, statutory_adjustment_reason, dispatch_details
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         long voucherId;
         try (PreparedStatement ps = conn.prepareStatement(headerSql, Statement.RETURN_GENERATED_KEYS)) {
@@ -94,13 +122,19 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
             if (voucher.partyLedgerId() != null) {
                 ps.setLong(8, voucher.partyLedgerId());
             } else {
-                ps.setNull(8, java.sql.Types.INTEGER);
+                ps.setNull(8, Types.INTEGER);
             }
             ps.setString(9, voucher.narration());
             ps.setString(10, MoneyUtils.toDbString(voucher.totalAmount()));
             ps.setString(11, voucher.status().name());
             ps.setInt(12, voucher.optional() ? 1 : 0);
             ps.setString(13, voucher.placeOfSupplyStateCode());
+            ps.setString(14, voucher.entryMode() == null ? null : voucher.entryMode().name());
+            ps.setString(15, voucher.originalInvoiceNo());
+            ps.setString(16, voucher.originalInvoiceDate() == null ? null : voucher.originalInvoiceDate().toString());
+            ps.setString(17, voucher.noteReason());
+            ps.setString(18, voucher.statutoryAdjustmentReason());
+            ps.setString(19, voucher.dispatchDetails());
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 keys.next();
@@ -119,7 +153,10 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                     voucher_date = ?, effective_date = ?, reference_no = ?, reference_date = ?,
                     party_ledger_id = ?, narration = ?, total_amount = ?, status = ?,
                     cancelled_at = CASE WHEN ? = 'POSTED' THEN NULL ELSE cancelled_at END,
-                    place_of_supply_state_code = ?, updated_at = datetime('now')
+                    place_of_supply_state_code = ?,
+                    entry_mode = ?, original_invoice_no = ?, original_invoice_date = ?,
+                    note_reason = ?, statutory_adjustment_reason = ?, dispatch_details = ?,
+                    updated_at = datetime('now')
                 WHERE id = ?
                 """;
         try (PreparedStatement ps = conn.prepareStatement(updateHeaderSql)) {
@@ -130,25 +167,34 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
             if (voucher.partyLedgerId() != null) {
                 ps.setLong(5, voucher.partyLedgerId());
             } else {
-                ps.setNull(5, java.sql.Types.INTEGER);
+                ps.setNull(5, Types.INTEGER);
             }
             ps.setString(6, voucher.narration());
             ps.setString(7, MoneyUtils.toDbString(voucher.totalAmount()));
             ps.setString(8, voucher.status().name());
             ps.setString(9, voucher.status().name());
             ps.setString(10, voucher.placeOfSupplyStateCode());
-            ps.setLong(11, voucher.id());
+            ps.setString(11, voucher.entryMode() == null ? null : voucher.entryMode().name());
+            ps.setString(12, voucher.originalInvoiceNo());
+            ps.setString(13, voucher.originalInvoiceDate() == null ? null : voucher.originalInvoiceDate().toString());
+            ps.setString(14, voucher.noteReason());
+            ps.setString(15, voucher.statutoryAdjustmentReason());
+            ps.setString(16, voucher.dispatchDetails());
+            ps.setLong(17, voucher.id());
             ps.executeUpdate();
         }
-        try (PreparedStatement delEntries = conn.prepareStatement("DELETE FROM voucher_entries WHERE voucher_id = ?")) {
-            delEntries.setLong(1, voucher.id());
-            delEntries.executeUpdate();
-        }
-        try (PreparedStatement delInv = conn.prepareStatement("DELETE FROM voucher_inventory_entries WHERE voucher_id = ?")) {
-            delInv.setLong(1, voucher.id());
-            delInv.executeUpdate();
-        }
+        deleteChildRows(conn, voucher.id());
         insertLines(conn, voucher.id(), voucher);
+    }
+
+    private void deleteChildRows(Connection conn, long voucherId) throws SQLException {
+        for (String table : List.of("bill_allocations", "bank_allocations", "voucher_item_lines",
+                "voucher_entries", "voucher_inventory_entries")) {
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM " + table + " WHERE voucher_id = ?")) {
+                ps.setLong(1, voucherId);
+                ps.executeUpdate();
+            }
+        }
     }
 
     private void insertLines(Connection conn, long voucherId, Voucher voucher) throws SQLException {
@@ -169,7 +215,7 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                 if (e.costCentreId() != null) {
                     ps.setLong(6, e.costCentreId());
                 } else {
-                    ps.setNull(6, java.sql.Types.INTEGER);
+                    ps.setNull(6, Types.INTEGER);
                 }
                 ps.setString(7, e.narration());
                 ps.setString(8, e.instrumentNo());
@@ -194,7 +240,7 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                 if (inv.godownId() != null) {
                     ps.setLong(4, inv.godownId());
                 } else {
-                    ps.setNull(4, java.sql.Types.INTEGER);
+                    ps.setNull(4, Types.INTEGER);
                 }
                 ps.setString(5, inv.movementType().name());
                 ps.setString(6, MoneyUtils.toDbString(inv.quantity()));
@@ -208,6 +254,95 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                 ps.setString(14, MoneyUtils.toDbString(inv.igstAmount()));
                 ps.executeUpdate();
             }
+        }
+
+        String itemLineSql = """
+                INSERT INTO voucher_item_lines (
+                    voucher_id, line_no, line_kind, stock_item_id, item_name,
+                    ledger_id, godown_id, hsn_sac_code, quantity, unit_symbol,
+                    rate, discount_percent, taxable_amount, gst_rate,
+                    cgst_amount, sgst_amount, igst_amount, cess_amount, total_amount
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(itemLineSql)) {
+            for (int i = 0; i < voucher.itemLines().size(); i++) {
+                VoucherItemLine il = voucher.itemLines().get(i);
+                ps.setLong(1, voucherId);
+                ps.setInt(2, i + 1);
+                ps.setString(3, il.lineKind().name());
+                setNullableLong(ps, 4, il.stockItemId());
+                ps.setString(5, il.itemName());
+                setNullableLong(ps, 6, il.ledgerId());
+                setNullableLong(ps, 7, il.godownId());
+                ps.setString(8, il.hsnSacCode());
+                ps.setString(9, MoneyUtils.toDbString(il.quantity()));
+                ps.setString(10, il.unitSymbol());
+                ps.setString(11, MoneyUtils.toDbString(il.rate()));
+                ps.setString(12, MoneyUtils.toDbString(il.discountPercent()));
+                ps.setString(13, MoneyUtils.toDbString(il.taxableAmount()));
+                ps.setString(14, MoneyUtils.toDbString(il.gstRate()));
+                ps.setString(15, MoneyUtils.toDbString(il.cgstAmount()));
+                ps.setString(16, MoneyUtils.toDbString(il.sgstAmount()));
+                ps.setString(17, MoneyUtils.toDbString(il.igstAmount()));
+                ps.setString(18, MoneyUtils.toDbString(il.cessAmount()));
+                ps.setString(19, MoneyUtils.toDbString(il.totalAmount()));
+                ps.executeUpdate();
+            }
+        }
+
+        String billSql = """
+                INSERT INTO bill_allocations (
+                    voucher_id, voucher_entry_id, ledger_id, ref_type, bill_name,
+                    bill_date, due_date, dr_cr, amount, settled_against_bill_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(billSql)) {
+            for (BillAllocation ba : voucher.billAllocations()) {
+                ps.setLong(1, voucherId);
+                setNullableLong(ps, 2, ba.voucherEntryId());
+                ps.setLong(3, ba.ledgerId());
+                ps.setString(4, ba.refType().name());
+                ps.setString(5, ba.billName());
+                ps.setString(6, ba.billDate() == null ? null : ba.billDate().toString());
+                ps.setString(7, ba.dueDate() == null ? null : ba.dueDate().toString());
+                ps.setString(8, ba.drCr().name());
+                ps.setString(9, MoneyUtils.toDbString(ba.amount()));
+                setNullableLong(ps, 10, ba.settledAgainstBillId());
+                ps.executeUpdate();
+            }
+        }
+
+        String bankSql = """
+                INSERT INTO bank_allocations (
+                    voucher_id, voucher_entry_id, bank_ledger_id, transaction_type,
+                    instrument_no, instrument_date, favouring_name, bank_name,
+                    branch_name, utr_no, amount, denomination_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """;
+        try (PreparedStatement ps = conn.prepareStatement(bankSql)) {
+            for (BankAllocation bk : voucher.bankAllocations()) {
+                ps.setLong(1, voucherId);
+                setNullableLong(ps, 2, bk.voucherEntryId());
+                ps.setLong(3, bk.bankLedgerId());
+                ps.setString(4, bk.transactionType().name());
+                ps.setString(5, bk.instrumentNo());
+                ps.setString(6, bk.instrumentDate() == null ? null : bk.instrumentDate().toString());
+                ps.setString(7, bk.favouringName());
+                ps.setString(8, bk.bankName());
+                ps.setString(9, bk.branchName());
+                ps.setString(10, bk.utrNo());
+                ps.setString(11, MoneyUtils.toDbString(bk.amount()));
+                ps.setString(12, bk.denominationJson());
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    private static void setNullableLong(PreparedStatement ps, int index, Long value) throws SQLException {
+        if (value != null && value > 0) {
+            ps.setLong(index, value);
+        } else {
+            ps.setNull(index, Types.INTEGER);
         }
     }
 
@@ -227,16 +362,8 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
 
     @Override
     public List<Voucher> findByDateRange(LocalDate from, LocalDate to) {
-        String sql = """
-                SELECT v.id, v.voucher_number, v.voucher_type_id, v.voucher_type_code,
-                       v.voucher_date, v.effective_date, v.reference_no, v.reference_date,
-                       v.party_ledger_id, l.name AS party_name, v.narration, v.total_amount,
-                       v.status, v.is_optional, v.place_of_supply_state_code
-                FROM vouchers v
-                LEFT JOIN ledgers l ON l.id = v.party_ledger_id
-                WHERE v.voucher_date >= ? AND v.voucher_date <= ?
-                ORDER BY v.voucher_date DESC, v.id DESC
-                """;
+        String sql = HEADER_SELECT
+                + " WHERE v.voucher_date >= ? AND v.voucher_date <= ? ORDER BY v.voucher_date DESC, v.id DESC";
         return transactionManager.executeReadOnly(conn -> {
             List<Voucher> list = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -254,16 +381,7 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
 
     @Override
     public List<Voucher> findRecent(int limit) {
-        String sql = """
-                SELECT v.id, v.voucher_number, v.voucher_type_id, v.voucher_type_code,
-                       v.voucher_date, v.effective_date, v.reference_no, v.reference_date,
-                       v.party_ledger_id, l.name AS party_name, v.narration, v.total_amount,
-                       v.status, v.is_optional, v.place_of_supply_state_code
-                FROM vouchers v
-                LEFT JOIN ledgers l ON l.id = v.party_ledger_id
-                ORDER BY v.id DESC
-                LIMIT ?
-                """;
+        String sql = HEADER_SELECT + " ORDER BY v.id DESC LIMIT ?";
         return transactionManager.executeReadOnly(conn -> {
             List<Voucher> list = new ArrayList<>();
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -278,16 +396,166 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
         });
     }
 
-    private Optional<Voucher> findByIdInternal(Connection conn, long id) throws SQLException {
+    @Override
+    public List<PendingBill> findPendingBillsByLedger(long ledgerId) {
         String sql = """
-                SELECT v.id, v.voucher_number, v.voucher_type_id, v.voucher_type_code,
-                       v.voucher_date, v.effective_date, v.reference_no, v.reference_date,
-                       v.party_ledger_id, l.name AS party_name, v.narration, v.total_amount,
-                       v.status, v.is_optional, v.place_of_supply_state_code
-                FROM vouchers v
-                LEFT JOIN ledgers l ON l.id = v.party_ledger_id
-                WHERE v.id = ?
+                SELECT ba.id, ba.voucher_id, ba.ledger_id, ba.ref_type, ba.bill_name,
+                       ba.bill_date, ba.due_date, ba.dr_cr, ba.amount, ba.settled_against_bill_id
+                FROM bill_allocations ba
+                JOIN vouchers v ON v.id = ba.voucher_id
+                WHERE ba.ledger_id = ?
+                  AND v.status = 'POSTED'
+                  AND v.is_optional = 0
+                ORDER BY ba.bill_date, ba.id
                 """;
+        return transactionManager.executeReadOnly(conn -> {
+            List<BillAllocation> all = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setLong(1, ledgerId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        long settledRaw = rs.getLong("settled_against_bill_id");
+                        Long settledId = rs.wasNull() ? null : settledRaw;
+                        String bDate = rs.getString("bill_date");
+                        String dDate = rs.getString("due_date");
+                        all.add(new BillAllocation(
+                                rs.getLong("id"),
+                                rs.getLong("voucher_id"),
+                                null,
+                                rs.getLong("ledger_id"),
+                                null,
+                                BillRefType.valueOf(rs.getString("ref_type")),
+                                rs.getString("bill_name"),
+                                bDate == null ? null : LocalDate.parse(bDate),
+                                dDate == null ? null : LocalDate.parse(dDate),
+                                DrCr.valueOf(rs.getString("dr_cr")),
+                                MoneyUtils.of(rs.getString("amount")),
+                                settledId
+                        ));
+                    }
+                }
+            }
+
+            Map<Long, BigDecimal> settledById = new HashMap<>();
+            Map<String, BigDecimal> settledByName = new HashMap<>();
+            for (BillAllocation ba : all) {
+                if (ba.refType() == BillRefType.AGAINST_REF) {
+                    if (ba.settledAgainstBillId() != null) {
+                        settledById.merge(ba.settledAgainstBillId(), ba.amount(), MoneyUtils::add);
+                    } else {
+                        String key = ba.billName().toLowerCase(Locale.ROOT);
+                        settledByName.merge(key, ba.amount(), MoneyUtils::add);
+                    }
+                }
+            }
+
+            List<PendingBill> pending = new ArrayList<>();
+            for (BillAllocation ba : all) {
+                if (ba.refType() == BillRefType.NEW_REF || ba.refType() == BillRefType.ADVANCE) {
+                    BigDecimal settled = settledById.getOrDefault(ba.id(), MoneyUtils.ZERO);
+                    String key = ba.billName().toLowerCase(Locale.ROOT);
+                    BigDecimal byName = settledByName.getOrDefault(key, MoneyUtils.ZERO);
+                    BigDecimal appliedFromName = MoneyUtils.ZERO;
+                    if (MoneyUtils.isPositive(byName)) {
+                        BigDecimal remainingRoom = MoneyUtils.subtract(ba.amount(), settled);
+                        appliedFromName = byName.min(remainingRoom.max(MoneyUtils.ZERO));
+                        settledByName.put(key, MoneyUtils.subtract(byName, appliedFromName));
+                    }
+                    BigDecimal totalSettled = MoneyUtils.add(settled, appliedFromName);
+                    BigDecimal rem = MoneyUtils.subtract(ba.amount(), totalSettled);
+                    if (MoneyUtils.isPositive(rem)) {
+                        pending.add(new PendingBill(
+                                ba.id(), ba.voucherId(), ba.ledgerId(),
+                                ba.billName(), ba.billDate(), ba.dueDate(),
+                                ba.drCr(), ba.amount(), rem
+                        ));
+                    }
+                }
+            }
+            return pending;
+        });
+    }
+
+    @Override
+    public Optional<BigDecimal> findLastItemRate(long stockItemId, VoucherParentType voucherType) {
+        String sql = """
+                SELECT vie.rate
+                FROM voucher_inventory_entries vie
+                JOIN vouchers v ON v.id = vie.voucher_id
+                WHERE vie.stock_item_id = ?
+                  AND v.voucher_type_code = ?
+                  AND v.status = 'POSTED'
+                ORDER BY v.voucher_date DESC, vie.id DESC
+                LIMIT 1
+                """;
+        return transactionManager.executeReadOnly(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setLong(1, stockItemId);
+                ps.setString(2, voucherType.name());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        BigDecimal rate = MoneyUtils.of(rs.getString("rate"));
+                        if (MoneyUtils.isPositive(rate)) {
+                            return Optional.of(rate);
+                        }
+                    }
+                    return Optional.empty();
+                }
+            }
+        });
+    }
+
+    @Override
+    public List<CostCentre> findAllCostCentres() {
+        String sql = "SELECT id, name, category, is_active FROM cost_centres WHERE is_active = 1 ORDER BY name";
+        return transactionManager.executeReadOnly(conn -> {
+            List<CostCentre> list = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(sql);
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new CostCentre(
+                            rs.getLong("id"),
+                            rs.getString("name"),
+                            rs.getString("category"),
+                            rs.getInt("is_active") == 1
+                    ));
+                }
+            }
+            return list;
+        });
+    }
+
+    @Override
+    public CostCentre getOrCreateCostCentre(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Cost Centre name must not be blank");
+        }
+        String trimmed = name.trim();
+        return transactionManager.executeInTransaction(conn -> {
+            try (PreparedStatement sel = conn.prepareStatement(
+                    "SELECT id, name, category, is_active FROM cost_centres WHERE name = ? COLLATE NOCASE")) {
+                sel.setString(1, trimmed);
+                try (ResultSet rs = sel.executeQuery()) {
+                    if (rs.next()) {
+                        return new CostCentre(rs.getLong("id"), rs.getString("name"),
+                                rs.getString("category"), rs.getInt("is_active") == 1);
+                    }
+                }
+            }
+            try (PreparedStatement ins = conn.prepareStatement(
+                    "INSERT INTO cost_centres (name) VALUES (?)", Statement.RETURN_GENERATED_KEYS)) {
+                ins.setString(1, trimmed);
+                ins.executeUpdate();
+                try (ResultSet keys = ins.getGeneratedKeys()) {
+                    keys.next();
+                    return new CostCentre(keys.getLong(1), trimmed, "Primary Cost Category", true);
+                }
+            }
+        });
+    }
+
+    private Optional<Voucher> findByIdInternal(Connection conn, long id) throws SQLException {
+        String sql = HEADER_SELECT + " WHERE v.id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setLong(1, id);
             try (ResultSet rs = ps.executeQuery()) {
@@ -301,6 +569,7 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
         long partyRaw = rs.getLong("party_ledger_id");
         Long partyId = rs.wasNull() ? null : partyRaw;
         String refDateRaw = rs.getString("reference_date");
+        String origDateRaw = rs.getString("original_invoice_date");
 
         return new Voucher(
                 voucherId,
@@ -319,7 +588,16 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
                 rs.getInt("is_optional") == 1,
                 rs.getString("place_of_supply_state_code"),
                 loadEntries(conn, voucherId),
-                loadInventoryEntries(conn, voucherId)
+                loadInventoryEntries(conn, voucherId),
+                VoucherTemplateMode.fromString(rs.getString("entry_mode"), null),
+                rs.getString("original_invoice_no"),
+                origDateRaw == null || origDateRaw.isBlank() ? null : LocalDate.parse(origDateRaw),
+                rs.getString("note_reason"),
+                rs.getString("statutory_adjustment_reason"),
+                rs.getString("dispatch_details"),
+                loadItemLines(conn, voucherId),
+                loadBillAllocations(conn, voucherId),
+                loadBankAllocations(conn, voucherId)
         );
     }
 
@@ -398,5 +676,137 @@ public final class SqliteVoucherRepository implements VoucherQueryRepository, Vo
             }
         }
         return items;
+    }
+
+    private List<VoucherItemLine> loadItemLines(Connection conn, long voucherId) throws SQLException {
+        String sql = """
+                SELECT vil.id, vil.line_no, vil.line_kind, vil.stock_item_id,
+                       COALESCE(vil.item_name, si.name) AS resolved_item_name,
+                       vil.ledger_id, l.name AS ledger_name,
+                       vil.godown_id, g.name AS godown_name,
+                       vil.hsn_sac_code, vil.quantity, vil.unit_symbol,
+                       vil.rate, vil.discount_percent, vil.taxable_amount,
+                       vil.gst_rate, vil.cgst_amount, vil.sgst_amount,
+                       vil.igst_amount, vil.cess_amount, vil.total_amount
+                FROM voucher_item_lines vil
+                LEFT JOIN stock_items si ON si.id = vil.stock_item_id
+                LEFT JOIN ledgers l ON l.id = vil.ledger_id
+                LEFT JOIN godowns g ON g.id = vil.godown_id
+                WHERE vil.voucher_id = ?
+                ORDER BY vil.line_no
+                """;
+        List<VoucherItemLine> lines = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, voucherId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lines.add(new VoucherItemLine(
+                            rs.getLong("id"),
+                            rs.getInt("line_no"),
+                            VoucherItemLine.LineKind.valueOf(rs.getString("line_kind")),
+                            getNullableLong(rs, "stock_item_id"),
+                            rs.getString("resolved_item_name"),
+                            getNullableLong(rs, "ledger_id"),
+                            rs.getString("ledger_name"),
+                            getNullableLong(rs, "godown_id"),
+                            rs.getString("godown_name"),
+                            rs.getString("hsn_sac_code"),
+                            MoneyUtils.of(rs.getString("quantity")),
+                            rs.getString("unit_symbol"),
+                            MoneyUtils.of(rs.getString("rate")),
+                            MoneyUtils.of(rs.getString("discount_percent")),
+                            MoneyUtils.of(rs.getString("taxable_amount")),
+                            MoneyUtils.of(rs.getString("gst_rate")),
+                            MoneyUtils.of(rs.getString("cgst_amount")),
+                            MoneyUtils.of(rs.getString("sgst_amount")),
+                            MoneyUtils.of(rs.getString("igst_amount")),
+                            MoneyUtils.of(rs.getString("cess_amount")),
+                            MoneyUtils.of(rs.getString("total_amount"))
+                    ));
+                }
+            }
+        }
+        return lines;
+    }
+
+    private List<BillAllocation> loadBillAllocations(Connection conn, long voucherId) throws SQLException {
+        String sql = """
+                SELECT ba.id, ba.voucher_id, ba.voucher_entry_id, ba.ledger_id, l.name AS ledger_name,
+                       ba.ref_type, ba.bill_name, ba.bill_date, ba.due_date,
+                       ba.dr_cr, ba.amount, ba.settled_against_bill_id
+                FROM bill_allocations ba
+                JOIN ledgers l ON l.id = ba.ledger_id
+                WHERE ba.voucher_id = ?
+                ORDER BY ba.id
+                """;
+        List<BillAllocation> list = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, voucherId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String bDate = rs.getString("bill_date");
+                    String dDate = rs.getString("due_date");
+                    list.add(new BillAllocation(
+                            rs.getLong("id"),
+                            rs.getLong("voucher_id"),
+                            getNullableLong(rs, "voucher_entry_id"),
+                            rs.getLong("ledger_id"),
+                            rs.getString("ledger_name"),
+                            BillRefType.valueOf(rs.getString("ref_type")),
+                            rs.getString("bill_name"),
+                            bDate == null || bDate.isBlank() ? null : LocalDate.parse(bDate),
+                            dDate == null || dDate.isBlank() ? null : LocalDate.parse(dDate),
+                            DrCr.valueOf(rs.getString("dr_cr")),
+                            MoneyUtils.of(rs.getString("amount")),
+                            getNullableLong(rs, "settled_against_bill_id")
+                    ));
+                }
+            }
+        }
+        return list;
+    }
+
+    private List<BankAllocation> loadBankAllocations(Connection conn, long voucherId) throws SQLException {
+        String sql = """
+                SELECT bk.id, bk.voucher_id, bk.voucher_entry_id, bk.bank_ledger_id, l.name AS bank_ledger_name,
+                       bk.transaction_type, bk.instrument_no, bk.instrument_date,
+                       bk.favouring_name, bk.bank_name, bk.branch_name, bk.utr_no,
+                       bk.amount, bk.denomination_json
+                FROM bank_allocations bk
+                JOIN ledgers l ON l.id = bk.bank_ledger_id
+                WHERE bk.voucher_id = ?
+                ORDER BY bk.id
+                """;
+        List<BankAllocation> list = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, voucherId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String instDate = rs.getString("instrument_date");
+                    list.add(new BankAllocation(
+                            rs.getLong("id"),
+                            rs.getLong("voucher_id"),
+                            getNullableLong(rs, "voucher_entry_id"),
+                            rs.getLong("bank_ledger_id"),
+                            rs.getString("bank_ledger_name"),
+                            BankTransactionType.valueOf(rs.getString("transaction_type")),
+                            rs.getString("instrument_no"),
+                            instDate == null || instDate.isBlank() ? null : LocalDate.parse(instDate),
+                            rs.getString("favouring_name"),
+                            rs.getString("bank_name"),
+                            rs.getString("branch_name"),
+                            rs.getString("utr_no"),
+                            MoneyUtils.of(rs.getString("amount")),
+                            rs.getString("denomination_json")
+                    ));
+                }
+            }
+        }
+        return list;
+    }
+
+    private static Long getNullableLong(ResultSet rs, String col) throws SQLException {
+        long val = rs.getLong(col);
+        return rs.wasNull() ? null : val;
     }
 }

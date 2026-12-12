@@ -4,6 +4,7 @@ import app.vercel.originsd.hisaboerp.app.ApplicationContext;
 import app.vercel.originsd.hisaboerp.app.HisaboApplication;
 import app.vercel.originsd.hisaboerp.core.theme.Theme;
 import app.vercel.originsd.hisaboerp.features.updates.presentation.UpdateDialog;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.SideLabelStyle;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
@@ -23,6 +24,7 @@ public class SettingsController {
 
     @FXML private TextField txtDataDir;
     @FXML private ComboBox<Theme> cmbTheme;
+    @FXML private ComboBox<SideLabelStyle> cmbSideLabelStyle;
     @FXML private Label lblConfigPath;
     @FXML private Label lblLogsPath;
     @FXML private Label lblStatus;
@@ -45,6 +47,15 @@ public class SettingsController {
             @Override public Theme fromString(String s) { return null; }
         });
         cmbTheme.setValue(context.getThemeManager().getCurrentTheme());
+
+        if (cmbSideLabelStyle != null) {
+            cmbSideLabelStyle.setItems(FXCollections.observableArrayList(SideLabelStyle.values()));
+            cmbSideLabelStyle.setConverter(new StringConverter<>() {
+                @Override public String toString(SideLabelStyle s) { return s == null ? "" : s.getDisplayName(); }
+                @Override public SideLabelStyle fromString(String str) { return null; }
+            });
+            cmbSideLabelStyle.setValue(context.getConfigService().getVoucherSideLabelStyle());
+        }
     }
 
     @FXML
@@ -76,6 +87,9 @@ public class SettingsController {
             Theme selectedTheme = cmbTheme.getValue();
             if (selectedTheme != null) {
                 context.getThemeManager().applyTheme(selectedTheme);
+            }
+            if (cmbSideLabelStyle != null && cmbSideLabelStyle.getValue() != null) {
+                context.getConfigService().setVoucherSideLabelStyle(cmbSideLabelStyle.getValue());
             }
             lblStatus.setText("Settings saved. Data directory: " + newDir);
         } catch (Exception ex) {

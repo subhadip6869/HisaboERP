@@ -47,6 +47,17 @@ public final class InventoryMasterService {
         return repository.findAllGodowns();
     }
 
+    public Godown getOrCreateGodown(String name, String address) {
+        if (name == null || name.isBlank()) {
+            throw new AccountingValidationException("Godown name must not be blank.");
+        }
+        String trimmed = name.trim();
+        return repository.findAllGodowns().stream()
+                .filter(g -> g.name().equalsIgnoreCase(trimmed))
+                .findFirst()
+                .orElseGet(() -> repository.createGodown(trimmed, address));
+    }
+
     public List<StockItem> listActiveItems() {
         return repository.findAllActiveItems();
     }

@@ -1,5 +1,9 @@
 package app.vercel.originsd.hisaboerp.app;
 
+import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.SideLabelStyle;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherEntryMode;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -17,6 +21,8 @@ public final class AppConfigService {
     public static final String KEY_DATA_DIR = "company.data.directory";
     public static final String KEY_THEME = "ui.theme";
     public static final String KEY_LAST_COMPANY_CODE = "company.last.code";
+    public static final String KEY_VOUCHER_SIDE_LABELS = "voucher.side.labels";
+    private static final String KEY_VOUCHER_MODE_PREFIX = "voucher.entry.mode.";
 
     private final AppPaths appPaths;
     private final Properties properties = new Properties();
@@ -73,6 +79,41 @@ public final class AppConfigService {
 
     public synchronized void setLastCompanyCode(String companyCode) {
         properties.setProperty(KEY_LAST_COMPANY_CODE, companyCode == null ? "" : companyCode);
+        save();
+    }
+
+    public synchronized SideLabelStyle getVoucherSideLabelStyle() {
+        String raw = properties.getProperty(KEY_VOUCHER_SIDE_LABELS, SideLabelStyle.DR_CR.name());
+        try {
+            return SideLabelStyle.valueOf(raw.trim());
+        } catch (IllegalArgumentException ignored) {
+            return SideLabelStyle.DR_CR;
+        }
+    }
+
+    public synchronized void setVoucherSideLabelStyle(SideLabelStyle style) {
+        Objects.requireNonNull(style, "style must not be null");
+        properties.setProperty(KEY_VOUCHER_SIDE_LABELS, style.name());
+        save();
+    }
+
+    public synchronized VoucherEntryMode getVoucherEntryMode(VoucherParentType type, VoucherEntryMode defaultMode) {
+        Objects.requireNonNull(type, "type must not be null");
+        String raw = properties.getProperty(KEY_VOUCHER_MODE_PREFIX + type.name());
+        if (raw == null || raw.isBlank()) {
+            return defaultMode;
+        }
+        try {
+            return VoucherEntryMode.valueOf(raw.trim());
+        } catch (IllegalArgumentException ignored) {
+            return defaultMode;
+        }
+    }
+
+    public synchronized void setVoucherEntryMode(VoucherParentType type, VoucherEntryMode mode) {
+        Objects.requireNonNull(type, "type must not be null");
+        Objects.requireNonNull(mode, "mode must not be null");
+        properties.setProperty(KEY_VOUCHER_MODE_PREFIX + type.name(), mode.name());
         save();
     }
 

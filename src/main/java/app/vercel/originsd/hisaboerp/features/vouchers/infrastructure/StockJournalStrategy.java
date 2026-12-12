@@ -26,10 +26,8 @@ public final class StockJournalStrategy implements VoucherPostingStrategy {
             throw new AccountingValidationException("Stock Journal must contain at least one inventory movement line.");
         }
         if (!voucher.entries().isEmpty()) {
-            List<EntryLine> lines = voucher.entries().stream()
-                    .map(e -> new EntryLine(e.ledgerId(), e.entryType(), e.amount()))
-                    .toList();
-            DoubleEntryValidator.validate(lines);
+            throw new AccountingValidationException(
+                    "Stock Journal is a pure inventory movement voucher and must have zero accounting ledger entries.");
         }
     }
 }

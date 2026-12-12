@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="app.vercel.originsd.hisaboerp.features.vouchers.presentation.StockJournalVoucherController"
+      spacing="8" VBox.vgrow="ALWAYS">
+
+    <HBox styleClass="inline-helper-bar" alignment="CENTER_LEFT" spacing="10">
+        <Label text="Transfer / Manufacturing Stock Journal" style="-fx-font-weight: bold;"/>
+        <Label text="(Zero accounting ledger impact — pure inventory movement)" styleClass="secondary-text"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="btnAutoEffectiveCost" text="Auto-Calc Effective Production Cost"
+                styleClass="top-icon-btn" onAction="#onAutoEffectiveCostClick" focusTraversable="false"/>
+    </HBox>
+
+    <!-- Dual-Pane: Source (Consumption / Outward) | Destination (Production / Inward) -->
+    <GridPane hgap="10" vgap="8" VBox.vgrow="ALWAYS">
+        <columnConstraints>
+            <ColumnConstraints percentWidth="50"/>
+            <ColumnConstraints percentWidth="50"/>
+        </columnConstraints>
+        <rowConstraints>
+            <RowConstraints vgrow="ALWAYS"/>
+        </rowConstraints>
+
+        <!-- Left Pane: Source (Consumption / Outward) -->
+        <VBox GridPane.columnIndex="0" spacing="4" VBox.vgrow="ALWAYS">
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <Label text="Source (Consumption / Outward)" styleClass="negative-text"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="+ Add Source" styleClass="top-icon-btn" onAction="#onAddSourceRow" focusTraversable="false"/>
+            </HBox>
+            <HBox styleClass="voucher-grid-header" alignment="CENTER_LEFT" spacing="5">
+                <Label text="Item" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                <Label fx:id="colSrcGodown" text="Godown" prefWidth="84" minWidth="84"/>
+                <Label text="Qty" prefWidth="52" minWidth="52" alignment="CENTER_RIGHT"/>
+                <Label text="Unit" prefWidth="48" minWidth="48"/>
+                <Label text="Rate" prefWidth="68" minWidth="68" alignment="CENTER_RIGHT"/>
+                <Label text="Amt" prefWidth="78" minWidth="78" alignment="CENTER_RIGHT"/>
+                <Label text="" prefWidth="24" minWidth="24"/>
+            </HBox>
+            <ScrollPane styleClass="voucher-grid-scroll" fitToWidth="true" minHeight="200" prefHeight="250" VBox.vgrow="ALWAYS">
+                <VBox fx:id="sourceRowsContainer" spacing="2"/>
+            </ScrollPane>
+            <Label fx:id="lblSourceTotal" text="Consumption: 0.00 Qty  |  ₹ 0.00" styleClass="secondary-text"/>
+        </VBox>
+
+        <!-- Right Pane: Destination (Production / Inward) -->
+        <VBox GridPane.columnIndex="1" spacing="4" VBox.vgrow="ALWAYS">
+            <HBox alignment="CENTER_LEFT" spacing="8">
+                <Label text="Destination (Production / Inward)" styleClass="credit-text"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="+ Add Dest" styleClass="top-icon-btn" onAction="#onAddDestRow" focusTraversable="false"/>
+            </HBox>
+            <HBox styleClass="voucher-grid-header" alignment="CENTER_LEFT" spacing="5">
+                <Label text="Item" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+                <Label fx:id="colDstGodown" text="Godown" prefWidth="84" minWidth="84"/>
+                <Label text="Qty" prefWidth="52" minWidth="52" alignment="CENTER_RIGHT"/>
+                <Label text="Unit" prefWidth="48" minWidth="48"/>
+                <Label text="Rate" prefWidth="68" minWidth="68" alignment="CENTER_RIGHT"/>
+                <Label text="Amt" prefWidth="78" minWidth="78" alignment="CENTER_RIGHT"/>
+                <Label text="" prefWidth="24" minWidth="24"/>
+            </HBox>
+            <ScrollPane styleClass="voucher-grid-scroll" fitToWidth="true" minHeight="200" prefHeight="250" VBox.vgrow="ALWAYS">
+                <VBox fx:id="destRowsContainer" spacing="2"/>
+            </ScrollPane>
+            <Label fx:id="lblDestTotal" text="Production: 0.00 Qty  |  ₹ 0.00" styleClass="secondary-text"/>
+        </VBox>
+    </GridPane>
+</VBox>

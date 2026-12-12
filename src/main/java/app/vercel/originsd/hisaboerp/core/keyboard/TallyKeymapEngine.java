@@ -87,13 +87,24 @@ public final class TallyKeymapEngine {
     }
 
     private boolean shouldAdvanceFocusOnEnter(Node focusOwner) {
-        if (focusOwner == null) {
+        if (focusOwner == null || hasCustomEnterNavigation(focusOwner)) {
             return false;
         }
         if (focusOwner instanceof ButtonBase || focusOwner instanceof TableView<?> || focusOwner instanceof TextArea) {
             return false;
         }
         return focusOwner instanceof TextInputControl || focusOwner instanceof ComboBoxBase<?>;
+    }
+
+    private static boolean hasCustomEnterNavigation(Node node) {
+        Node current = node;
+        while (current != null) {
+            if (Boolean.TRUE.equals(current.getProperties().get("hisaboerp.customEnterNavigation"))) {
+                return true;
+            }
+            current = current.getParent();
+        }
+        return false;
     }
 
     private void advanceFocus(Node current) {

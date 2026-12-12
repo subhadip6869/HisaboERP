@@ -12,13 +12,21 @@ import app.vercel.originsd.hisaboerp.features.accounts.domain.LedgerQueryReposit
 import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItem;
 import app.vercel.originsd.hisaboerp.features.inventory.domain.StockItemRepository;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.BillAllocation;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.Voucher;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherCommandRepository;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherConfigRepository;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherEntry;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherInventoryEntry;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherItemLine;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherPostingStrategyRegistry;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherQueryRepository;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherStatus;
+import app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.CashBankRuleStrategy;
+import app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.ContraVoucherStrategy;
+import app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.InvoiceVoucherStrategy;
+import app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.JournalVoucherStrategy;
+import app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StockJournalStrategy;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -29,7 +37,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Orchestrates ACID voucher posting, ledger & stock balance updates, cancellation (Alt+X), and duplication (Alt+2).
+ * Orchestrates ACID voucher posting, ledger & stock balance updates, bill & bank allocations,
+ * cancellation (Alt+X), alteration, and duplication (Alt+2).
  */
 public final class VoucherService {
 
@@ -64,36 +73,48 @@ public final class VoucherService {
 
     public Voucher postVoucher(Voucher draft) {
         Objects.requireNonNull(draft, "draft voucher must not be null");
-        strategyRegistry.getStrategy(draft.voucherTypeCode()).validate(draft);
+        Voucher prepared = enrichInventoryMovementsIfNeeded(draft);
+        strategyRegistry.getStrategy(prepared.voucherTypeCode()).validate(prepared);
 
-        BigDecimal totalAmount = computeTotalAmount(draft);
-        long voucherTypeId = draft.voucherTypeId() > 0
-                ? draft.voucherTypeId()
-                : queryRepository.resolveVoucherTypeId(draft.voucherTypeCode());
+        BigDecimal totalAmount = computeTotalAmount(prepared);
+        long voucherTypeId = prepared.voucherTypeId() > 0
+                ? prepared.voucherTypeId()
+                : queryRepository.resolveVoucherTypeId(prepared.voucherTypeCode());
 
         return transactionManager.executeInTransaction(conn -> {
-            String voucherNumber = (draft.voucherNumber() == null || draft.voucherNumber().isBlank())
+            String voucherNumber = (prepared.voucherNumber() == null || prepared.voucherNumber().isBlank())
                     ? commandRepository.allocateNextVoucherNumber(conn, voucherTypeId)
-                    : draft.voucherNumber().trim();
+                    : prepared.voucherNumber().trim();
+
+            List<BillAllocation> resolvedBills = resolveDefaultBillAllocations(prepared, voucherNumber, totalAmount);
 
             Voucher toInsert = new Voucher(
                     0L,
                     voucherNumber,
                     voucherTypeId,
-                    draft.voucherTypeCode(),
-                    draft.voucherDate(),
-                    draft.effectiveDate(),
-                    draft.referenceNo(),
-                    draft.referenceDate(),
-                    draft.partyLedgerId(),
-                    draft.partyLedgerName(),
-                    draft.narration(),
+                    prepared.voucherTypeCode(),
+                    prepared.voucherDate(),
+                    prepared.effectiveDate(),
+                    prepared.referenceNo(),
+                    prepared.referenceDate(),
+                    prepared.partyLedgerId(),
+                    prepared.partyLedgerName(),
+                    prepared.narration(),
                     totalAmount,
                     VoucherStatus.POSTED,
-                    draft.optional(),
-                    draft.placeOfSupplyStateCode(),
-                    draft.entries(),
-                    draft.inventoryEntries()
+                    prepared.optional(),
+                    prepared.placeOfSupplyStateCode(),
+                    prepared.entries(),
+                    prepared.inventoryEntries(),
+                    prepared.entryMode(),
+                    prepared.originalInvoiceNo(),
+                    prepared.originalInvoiceDate(),
+                    prepared.noteReason(),
+                    prepared.statutoryAdjustmentReason(),
+                    prepared.dispatchDetails(),
+                    prepared.itemLines(),
+                    resolvedBills,
+                    prepared.bankAllocations()
             );
 
             Voucher saved = commandRepository.insert(conn, toInsert);
@@ -172,7 +193,16 @@ public final class VoucherService {
                 source.optional(),
                 source.placeOfSupplyStateCode(),
                 source.entries(),
-                source.inventoryEntries()
+                source.inventoryEntries(),
+                source.entryMode(),
+                source.originalInvoiceNo(),
+                source.originalInvoiceDate(),
+                source.noteReason(),
+                source.statutoryAdjustmentReason(),
+                source.dispatchDetails(),
+                source.itemLines(),
+                List.of(),
+                source.bankAllocations()
         );
         return postVoucher(clone);
     }
@@ -188,27 +218,38 @@ public final class VoucherService {
                 .orElseThrow(() -> new AccountingValidationException("Voucher not found: " + voucherId));
         boolean wasCancelled = existing.status() == VoucherStatus.CANCELLED;
 
+        Voucher enrichedDraft = enrichInventoryMovementsIfNeeded(updatedDraft);
         Voucher toValidate = new Voucher(
                 existing.id(),
                 existing.voucherNumber(),
                 existing.voucherTypeId(),
                 existing.voucherTypeCode(),
-                updatedDraft.voucherDate(),
-                updatedDraft.effectiveDate(),
-                updatedDraft.referenceNo(),
-                updatedDraft.referenceDate(),
-                updatedDraft.partyLedgerId(),
-                updatedDraft.partyLedgerName(),
-                updatedDraft.narration(),
+                enrichedDraft.voucherDate(),
+                enrichedDraft.effectiveDate(),
+                enrichedDraft.referenceNo(),
+                enrichedDraft.referenceDate(),
+                enrichedDraft.partyLedgerId(),
+                enrichedDraft.partyLedgerName(),
+                enrichedDraft.narration(),
                 MoneyUtils.ZERO,
                 VoucherStatus.POSTED,
-                updatedDraft.optional(),
-                updatedDraft.placeOfSupplyStateCode(),
-                updatedDraft.entries(),
-                updatedDraft.inventoryEntries()
+                enrichedDraft.optional(),
+                enrichedDraft.placeOfSupplyStateCode(),
+                enrichedDraft.entries(),
+                enrichedDraft.inventoryEntries(),
+                enrichedDraft.entryMode(),
+                enrichedDraft.originalInvoiceNo(),
+                enrichedDraft.originalInvoiceDate(),
+                enrichedDraft.noteReason(),
+                enrichedDraft.statutoryAdjustmentReason(),
+                enrichedDraft.dispatchDetails(),
+                enrichedDraft.itemLines(),
+                enrichedDraft.billAllocations(),
+                enrichedDraft.bankAllocations()
         );
         strategyRegistry.getStrategy(existing.voucherTypeCode()).validate(toValidate);
         BigDecimal newTotalAmount = computeTotalAmount(toValidate);
+        List<BillAllocation> resolvedBills = resolveDefaultBillAllocations(toValidate, existing.voucherNumber(), newTotalAmount);
 
         Voucher finalVoucher = new Voucher(
                 existing.id(),
@@ -227,7 +268,16 @@ public final class VoucherService {
                 toValidate.optional(),
                 toValidate.placeOfSupplyStateCode(),
                 toValidate.entries(),
-                toValidate.inventoryEntries()
+                toValidate.inventoryEntries(),
+                toValidate.entryMode(),
+                toValidate.originalInvoiceNo(),
+                toValidate.originalInvoiceDate(),
+                toValidate.noteReason(),
+                toValidate.statutoryAdjustmentReason(),
+                toValidate.dispatchDetails(),
+                toValidate.itemLines(),
+                resolvedBills,
+                toValidate.bankAllocations()
         );
 
         return transactionManager.executeInTransaction(conn -> {
@@ -266,6 +316,71 @@ public final class VoucherService {
         return queryRepository.findByDateRange(from, to);
     }
 
+    private Voucher enrichInventoryMovementsIfNeeded(Voucher draft) {
+        if (!draft.inventoryEntries().isEmpty() || draft.itemLines().isEmpty()) {
+            return draft;
+        }
+        VoucherParentType type = draft.voucherTypeCode();
+        if (type != VoucherParentType.SALES && type != VoucherParentType.PURCHASE
+                && type != VoucherParentType.CREDIT_NOTE && type != VoucherParentType.DEBIT_NOTE) {
+            return draft;
+        }
+        boolean hasPhysicalItems = draft.itemLines().stream()
+                .anyMatch(l -> l.lineKind() == VoucherItemLine.LineKind.ITEM && l.stockItemId() != null);
+        if (!hasPhysicalItems) {
+            return draft;
+        }
+        List<VoucherInventoryEntry> mapped = InventoryMovementMapper.fromInvoiceItemLines(type, draft.itemLines());
+        return new Voucher(
+                draft.id(), draft.voucherNumber(), draft.voucherTypeId(), draft.voucherTypeCode(),
+                draft.voucherDate(), draft.effectiveDate(), draft.referenceNo(), draft.referenceDate(),
+                draft.partyLedgerId(), draft.partyLedgerName(), draft.narration(), draft.totalAmount(),
+                draft.status(), draft.optional(), draft.placeOfSupplyStateCode(),
+                draft.entries(), mapped, draft.entryMode(),
+                draft.originalInvoiceNo(), draft.originalInvoiceDate(), draft.noteReason(),
+                draft.statutoryAdjustmentReason(), draft.dispatchDetails(),
+                draft.itemLines(), draft.billAllocations(), draft.bankAllocations()
+        );
+    }
+
+    private List<BillAllocation> resolveDefaultBillAllocations(
+            Voucher voucher,
+            String voucherNumber,
+            BigDecimal totalAmount
+    ) {
+        if (!voucher.billAllocations().isEmpty() || voucher.partyLedgerId() == null || !MoneyUtils.isPositive(totalAmount)) {
+            return voucher.billAllocations();
+        }
+        VoucherParentType type = voucher.voucherTypeCode();
+        if (type != VoucherParentType.SALES && type != VoucherParentType.PURCHASE
+                && type != VoucherParentType.CREDIT_NOTE && type != VoucherParentType.DEBIT_NOTE) {
+            return voucher.billAllocations();
+        }
+        Optional<Ledger> partyOpt = ledgerQueryRepository.findById(voucher.partyLedgerId());
+        if (partyOpt.isEmpty() || !partyOpt.get().billWiseEnabled()) {
+            return voucher.billAllocations();
+        }
+        Ledger party = partyOpt.get();
+        String billNo = (type == VoucherParentType.PURCHASE && voucher.referenceNo() != null && !voucher.referenceNo().isBlank())
+                ? voucher.referenceNo().trim()
+                : voucherNumber;
+        LocalDate billDate = (type == VoucherParentType.PURCHASE && voucher.referenceDate() != null)
+                ? voucher.referenceDate()
+                : voucher.voucherDate();
+
+        BillAllocation autoBill = BillAllocationService.buildAutoInvoiceBillAllocation(
+                type,
+                party.id(),
+                party.name(),
+                billNo,
+                billDate,
+                party.creditDays(),
+                totalAmount,
+                voucher.originalInvoiceNo()
+        );
+        return List.of(autoBill);
+    }
+
     private BigDecimal computeTotalAmount(Voucher draft) {
         if (!draft.entries().isEmpty()) {
             return draft.entries().stream()
@@ -273,9 +388,19 @@ public final class VoucherService {
                     .map(VoucherEntry::amount)
                     .reduce(MoneyUtils.ZERO, MoneyUtils::add);
         }
-        return draft.inventoryEntries().stream()
-                .map(VoucherInventoryEntry::amount)
-                .reduce(MoneyUtils.ZERO, MoneyUtils::add);
+        if (!draft.inventoryEntries().isEmpty()) {
+            BigDecimal outTotal = draft.inventoryEntries().stream()
+                    .filter(i -> i.movementType() == VoucherInventoryEntry.MovementType.OUT)
+                    .map(VoucherInventoryEntry::amount)
+                    .reduce(MoneyUtils.ZERO, MoneyUtils::add);
+            if (MoneyUtils.isPositive(outTotal)) {
+                return outTotal;
+            }
+            return draft.inventoryEntries().stream()
+                    .map(VoucherInventoryEntry::amount)
+                    .reduce(MoneyUtils.ZERO, MoneyUtils::add);
+        }
+        return MoneyUtils.ZERO;
     }
 
     private void applyLedgerEffects(Connection conn, List<VoucherEntry> entries, boolean reverse) throws SQLException {
@@ -319,18 +444,23 @@ public final class VoucherService {
     }
 
     public static VoucherPostingStrategyRegistry defaultStrategyRegistry(LedgerQueryRepository ledgerRepo) {
+        return defaultStrategyRegistry(ledgerRepo, null);
+    }
+
+    public static VoucherPostingStrategyRegistry defaultStrategyRegistry(
+            LedgerQueryRepository ledgerRepo,
+            VoucherConfigRepository configRepo
+    ) {
         return new VoucherPostingStrategyRegistry(List.of(
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.ContraVoucherStrategy(ledgerRepo),
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.CashBankRuleStrategy(
-                        VoucherParentType.PAYMENT, DrCr.CR, ledgerRepo),
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.CashBankRuleStrategy(
-                        VoucherParentType.RECEIPT, DrCr.DR, ledgerRepo),
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StandardDoubleEntryStrategy(VoucherParentType.JOURNAL),
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StandardDoubleEntryStrategy(VoucherParentType.SALES),
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StandardDoubleEntryStrategy(VoucherParentType.PURCHASE),
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StandardDoubleEntryStrategy(VoucherParentType.CREDIT_NOTE),
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StandardDoubleEntryStrategy(VoucherParentType.DEBIT_NOTE),
-                new app.vercel.originsd.hisaboerp.features.vouchers.infrastructure.StockJournalStrategy()
+                new ContraVoucherStrategy(ledgerRepo),
+                new CashBankRuleStrategy(VoucherParentType.PAYMENT, DrCr.CR, ledgerRepo),
+                new CashBankRuleStrategy(VoucherParentType.RECEIPT, DrCr.DR, ledgerRepo),
+                new JournalVoucherStrategy(ledgerRepo, configRepo),
+                new InvoiceVoucherStrategy(VoucherParentType.SALES),
+                new InvoiceVoucherStrategy(VoucherParentType.PURCHASE),
+                new InvoiceVoucherStrategy(VoucherParentType.CREDIT_NOTE),
+                new InvoiceVoucherStrategy(VoucherParentType.DEBIT_NOTE),
+                new StockJournalStrategy()
         ));
     }
 }

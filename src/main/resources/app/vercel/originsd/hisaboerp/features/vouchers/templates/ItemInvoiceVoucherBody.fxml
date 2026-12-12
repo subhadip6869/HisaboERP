@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="app.vercel.originsd.hisaboerp.features.vouchers.presentation.ItemInvoiceVoucherController"
+      spacing="8" VBox.vgrow="ALWAYS">
+
+    <!-- Party, Sales/Purchase Ledger & GST Place of Supply Header -->
+    <VBox styleClass="inline-helper-bar" spacing="6">
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Label text="Party A/c:" style="-fx-font-weight: bold;" minWidth="74"/>
+            <ComboBox fx:id="cmbPartyLedger" prefWidth="250" HBox.hgrow="ALWAYS" maxWidth="Infinity"
+                      promptText="Select Party / Cash / Bank..."/>
+            <Label fx:id="lblAcctLedger" text="Sales A/c:" style="-fx-font-weight: bold;"/>
+            <ComboBox fx:id="cmbAccountingLedger" prefWidth="210" promptText="Select Sales/Purchase A/c..."/>
+            <Label text="POS:"/>
+            <TextField fx:id="txtPosStateCode" prefWidth="48" promptText="19"/>
+            <Label fx:id="lblSupplyType" text="Intra-State" styleClass="shortcut-pill"/>
+        </HBox>
+        <HBox alignment="CENTER_LEFT" spacing="12">
+            <Label fx:id="lblPartyBalanceHint" text="Select Party to view live balance &amp; credit limit" styleClass="balance-hint-label"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="lblCreditLimitWarning" text="" styleClass="negative-text"/>
+        </HBox>
+
+        <!-- Purchase Supplier Invoice Header -->
+        <HBox fx:id="supplierInvBar" alignment="CENTER_LEFT" spacing="10" visible="false" managed="false">
+            <Label text="Supplier Inv No *:" style="-fx-font-weight: bold;"/>
+            <TextField fx:id="txtSupplierInvNo" prefWidth="170" promptText="Supplier Bill No"/>
+            <Label text="Supplier Inv Date *:" style="-fx-font-weight: bold;"/>
+            <DatePicker fx:id="dpSupplierInvDate" prefWidth="130"/>
+        </HBox>
+
+        <!-- Credit / Debit Note Mandatory Original Invoice Header -->
+        <HBox fx:id="origNoteBar" alignment="CENTER_LEFT" spacing="8" visible="false" managed="false">
+            <Label text="Orig Inv No *:" style="-fx-font-weight: bold;"/>
+            <TextField fx:id="txtOrigInvNo" prefWidth="135" promptText="Original Invoice #"/>
+            <Label text="Orig Date *:" style="-fx-font-weight: bold;"/>
+            <DatePicker fx:id="dpOrigInvDate" prefWidth="125"/>
+            <Label text="Reason *:" style="-fx-font-weight: bold;"/>
+            <ComboBox fx:id="cmbNoteReason" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+        </HBox>
+
+        <!-- Optional Sales Buyer / Dispatch Details (F12) -->
+        <HBox fx:id="dispatchBar" alignment="CENTER_LEFT" spacing="8" visible="false" managed="false">
+            <Label text="Dispatch Doc:"/>
+            <TextField fx:id="txtDispatchDoc" prefWidth="130" promptText="LR / E-Way / Doc #"/>
+            <Label text="Destination:"/>
+            <TextField fx:id="txtDestination" prefWidth="140" promptText="City / State"/>
+            <Label text="Buyer Order #:"/>
+            <TextField fx:id="txtBuyerOrder" HBox.hgrow="ALWAYS" promptText="PO Reference"/>
+        </HBox>
+    </VBox>
+
+    <!-- Inventory Item Grid -->
+    <VBox spacing="0" VBox.vgrow="ALWAYS">
+        <HBox styleClass="voucher-grid-header" alignment="CENTER_LEFT" spacing="6">
+            <Label text="#" prefWidth="24" minWidth="24"/>
+            <Label text="Name of Stock Item" HBox.hgrow="ALWAYS" maxWidth="Infinity"/>
+            <Label text="HSN/SAC" prefWidth="72" minWidth="72"/>
+            <Label fx:id="colHdrGodown" text="Godown" prefWidth="105" minWidth="105"/>
+            <Label text="Qty" prefWidth="64" minWidth="64" alignment="CENTER_RIGHT"/>
+            <Label text="Unit" prefWidth="68" minWidth="68"/>
+            <Label text="Rate (₹)" prefWidth="82" minWidth="82" alignment="CENTER_RIGHT"/>
+            <Label fx:id="colHdrDiscount" text="Disc %" prefWidth="54" minWidth="54" alignment="CENTER_RIGHT"/>
+            <Label text="GST %" prefWidth="52" minWidth="52" alignment="CENTER_RIGHT"/>
+            <Label text="Taxable (₹)" prefWidth="96" minWidth="96" alignment="CENTER_RIGHT"/>
+            <Label text="" prefWidth="26" minWidth="26"/>
+        </HBox>
+
+        <ScrollPane styleClass="voucher-grid-scroll" fitToWidth="true" minHeight="155" prefHeight="210" VBox.vgrow="ALWAYS">
+            <VBox fx:id="itemRowsContainer" spacing="2"/>
+        </ScrollPane>
+    </VBox>
+
+    <!-- Additional Charges & Automatic GST Breakdown -->
+    <VBox styleClass="inline-helper-bar" spacing="6">
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Button text="+ Add Item" styleClass="top-icon-btn" onAction="#onAddItemRowClick" focusTraversable="false"/>
+            <Button text="+ Add Charge (Freight/Packing)" styleClass="top-icon-btn" onAction="#onAddChargeRowClick" focusTraversable="false"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="Round-Off:"/>
+            <TextField fx:id="txtRoundOff" prefWidth="68" promptText="0.00" alignment="CENTER_RIGHT"/>
+            <Button text="Auto" styleClass="top-icon-btn" onAction="#onAutoRoundOffClick" focusTraversable="false"/>
+        </HBox>
+
+        <VBox fx:id="chargeRowsContainer" spacing="3"/>
+
+        <Separator/>
+
+        <HBox alignment="CENTER_LEFT" spacing="10">
+            <Label fx:id="lblCgstLabel" text="CGST A/c:"/>
+            <ComboBox fx:id="cmbCgstLedger" prefWidth="130" promptText="CGST Ledger"/>
+            <Label fx:id="lblSgstLabel" text="SGST A/c:"/>
+            <ComboBox fx:id="cmbSgstLedger" prefWidth="130" promptText="SGST Ledger"/>
+            <Label fx:id="lblIgstLabel" text="IGST A/c:"/>
+            <ComboBox fx:id="cmbIgstLedger" prefWidth="130" promptText="IGST Ledger"/>
+            <Label text="Round-Off A/c:"/>
+            <ComboBox fx:id="cmbRoundOffLedger" prefWidth="125" promptText="Round-Off"/>
+        </HBox>
+
+        <HBox alignment="CENTER_LEFT" spacing="14">
+            <Label fx:id="lblTaxableSummary" text="Taxable: ₹ 0.00" styleClass="secondary-text"/>
+            <Label fx:id="lblTaxBreakdown" text="GST: ₹ 0.00" styleClass="debit-text"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="lblGrandTotal" text="Invoice Total: ₹ 0.00" style="-fx-font-weight: bold; -fx-font-size: 13.5px;"/>
+        </HBox>
+    </VBox>
+</VBox>

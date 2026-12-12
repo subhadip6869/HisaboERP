@@ -9,6 +9,7 @@ import app.vercel.originsd.hisaboerp.features.accounts.domain.VoucherParentType;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.Voucher;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherEntry;
 import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherPostingStrategy;
+import app.vercel.originsd.hisaboerp.features.vouchers.domain.VoucherTypeRuleRegistry;
 
 import java.util.List;
 import java.util.Objects;
@@ -20,11 +21,7 @@ import java.util.Set;
  */
 public final class ContraVoucherStrategy implements VoucherPostingStrategy {
 
-    public static final Set<String> CASH_BANK_GROUPS = Set.of(
-            "Cash-in-Hand",
-            "Bank Accounts",
-            "Bank OD A/c"
-    );
+    public static final Set<String> CASH_BANK_GROUPS = VoucherTypeRuleRegistry.CASH_AND_BANK_GROUPS;
 
     private final LedgerQueryRepository ledgerRepo;
 

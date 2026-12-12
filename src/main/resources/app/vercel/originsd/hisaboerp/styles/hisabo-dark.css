@@ -418,3 +418,95 @@
 .secondary-text {
     -fx-text-fill: #94A3B8;
 }
+
+.voucher-grid-header {
+    -fx-background-color: #1E293B;
+    -fx-border-color: #334155;
+    -fx-border-width: 1px 1px 0 1px;
+    -fx-border-radius: 4px 4px 0 0;
+    -fx-padding: 5px 8px;
+}
+
+.voucher-grid-header .label {
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #E2E8F0;
+}
+
+.voucher-grid-scroll {
+    -fx-background: #111827;
+    -fx-background-color: #111827;
+    -fx-border-color: #1E293B;
+    -fx-border-width: 1px;
+    -fx-border-radius: 0 0 4px 4px;
+}
+
+.voucher-grid-row {
+    -fx-background-color: #111827;
+    -fx-border-color: transparent transparent #1E293B transparent;
+    -fx-padding: 4px 8px;
+}
+
+.voucher-grid-row:hover {
+    -fx-background-color: #141C2B;
+}
+
+.voucher-mode-pill {
+    -fx-background-color: #134E4A;
+    -fx-border-color: #2DD4BF;
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 3px 8px;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #5EEAD4;
+    -fx-cursor: hand;
+}
+
+/* Voucher Type Visual Differentiation Badges */
+.voucher-type-badge {
+    -fx-padding: 3px 10px;
+    -fx-background-radius: 4px;
+    -fx-border-radius: 4px;
+    -fx-border-width: 1px;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}
+.voucher-badge-sales { -fx-background-color: #134E4A; -fx-border-color: #2DD4BF; -fx-text-fill: #5EEAD4; }
+.voucher-badge-purchase { -fx-background-color: #1E1B4B; -fx-border-color: #818CF8; -fx-text-fill: #C7D2FE; }
+.voucher-badge-receipt { -fx-background-color: #064E3B; -fx-border-color: #34D399; -fx-text-fill: #6EE7B7; }
+.voucher-badge-payment { -fx-background-color: #451A03; -fx-border-color: #F59E0B; -fx-text-fill: #FDE68A; }
+.voucher-badge-contra { -fx-background-color: #1E293B; -fx-border-color: #94A3B8; -fx-text-fill: #E2E8F0; }
+.voucher-badge-journal { -fx-background-color: #2E1065; -fx-border-color: #A78BFA; -fx-text-fill: #DDD6FE; }
+.voucher-badge-note { -fx-background-color: #4C0519; -fx-border-color: #FB7185; -fx-text-fill: #FECDD3; }
+.voucher-badge-stock { -fx-background-color: #083344; -fx-border-color: #22D3EE; -fx-text-fill: #A5F3FC; }
+
+.balance-hint-label {
+    -fx-font-size: 11px;
+    -fx-text-fill: #94A3B8;
+    -fx-font-family: "JetBrains Mono", "Consolas", monospace;
+}
+
+.f12-drawer {
+    -fx-background-color: #0F172A;
+    -fx-border-color: #1E293B;
+    -fx-border-width: 0 0 0 1px;
+    -fx-padding: 12px;
+}
+
+.f12-drawer-title {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #F1F5F9;
+}
+
+.statutory-bar {
+    -fx-background-color: #1E1B4B;
+    -fx-border-color: #4C1D95;
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 6px 10px;
+}
+

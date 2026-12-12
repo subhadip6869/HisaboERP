@@ -21,6 +21,8 @@ public interface StockItemRepository {
 
     List<Godown> findAllGodowns();
 
+    Godown createGodown(String name, String address);
+
     List<StockItem> findAllActiveItems();
 
     Optional<StockItem> findItemByName(String name);
